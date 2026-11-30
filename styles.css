@@ -1295,7 +1295,6 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 .tutorial-mascot { display:grid;justify-items:center;position:relative;padding-top:8px; }
 .mascot-float { position:relative;width:72px;height:80px;display:grid;place-items:center; }
 .mascot-float img { width:70px;height:70px;object-fit:contain; }
-.mascot-mouth { width:15px;height:5px;border-radius:0 0 9px 9px;background:var(--accent);position:absolute;bottom:0;left:calc(50% - 7.5px);transform-origin:center top; }
 .mascot-shadow { width:46px;height:6px;border-radius:50%;background:var(--accent);opacity:.2;margin-top:8px; }
 .mascot-name { font-size:.72rem;font-weight:700;color:var(--muted);margin-top:5px; }
 .tutorial-bubble { position:relative;background:var(--raised);border:1px solid var(--line);border-radius:18px;padding:17px; }
@@ -1305,10 +1304,8 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 .tutorial-bubble p.speech-enter { animation:debio-speech .55s ease-out both; }
 .tutorial-demo { min-height:0;padding:16px;margin-bottom:12px; }
 .speaking .mascot-float { animation:mascot-talk .8s ease-in-out 3; }
-.speaking .mascot-mouth { animation:mascot-mouth .24s ease-in-out 10; }
 .speaking .mascot-shadow { animation:mascot-shadow .8s ease-in-out 3; }
 @keyframes mascot-talk { 0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)} }
-@keyframes mascot-mouth { 0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1.6)} }
 @keyframes mascot-shadow { 0%,100%{transform:scale(1)}50%{transform:scale(.75)} }
 @keyframes debio-speech { from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)} }
 @media(max-width:760px) {
@@ -1332,4 +1329,4 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   .tutorial-bubble { padding:12px; }.tutorial-bubble p { font-size:.86rem; }
   .tutorial-dialog { padding:16px; }
 }
-@media(prefers-reduced-motion:reduce){.speaking .mascot-float,.speaking .mascot-mouth,.speaking .mascot-shadow,.tutorial-bubble p{animation:none!important;}}
+@media(prefers-reduced-motion:reduce){.speaking .mascot-float,.speaking .mascot-shadow,.tutorial-bubble p{animation:none!important;}}
