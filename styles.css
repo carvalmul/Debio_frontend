@@ -1330,3 +1330,5 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   .tutorial-dialog { padding:16px; }
 }
 @media(prefers-reduced-motion:reduce){.speaking .mascot-float,.speaking .mascot-shadow,.tutorial-bubble p{animation:none!important;}}
+
+.change-request{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:5px}.change-request small{flex:1 1 100%;color:var(--muted)}
