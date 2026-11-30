@@ -140,21 +140,26 @@ function showAuth() {
 function setAuthMode(mode) {
     const changed = state.authMode !== mode;
     state.authMode = mode;
-    const register = mode === 'register', verify = mode === 'verify', reset = mode === 'reset';
+    const register = mode === 'register', verify = mode === 'verify', reset = mode === 'reset', resetRequest = mode === 'reset-request';
     $('login-tab').classList.toggle('active',mode==='login'); $('register-tab').classList.toggle('active',register);
     $('login-tab').setAttribute('aria-pressed',String(mode==='login')); $('register-tab').setAttribute('aria-pressed',String(register));
-    $('auth-title').textContent = ({login:'Bienvenido a Debio',register:'Crea tu cuenta',verify:'Verifica tu correo',reset:'Recupera tu contraseña'})[mode];
-    $('auth-subtitle').textContent = ({login:'Inicia sesión para gestionar tus cuentas.',register:'Empieza a organizar tus deudas en minutos.',verify:'Introduce el código de seis cifras que te enviamos.',reset:'Solicita un código y elige una nueva contraseña.'})[mode];
+    $('auth-title').textContent = ({login:'Bienvenido a Debio',register:'Crea tu cuenta',verify:'Verifica tu correo','reset-request':'Recupera tu contraseña',reset:'Recupera tu contraseña'})[mode];
+    $('auth-subtitle').textContent = ({login:'Inicia sesión para gestionar tus cuentas.',register:'Empieza a organizar tus deudas en minutos.',verify:'Introduce el código de seis cifras que te enviamos.','reset-request':'Introduce tu correo para solicitar un código de recuperación.',reset:'Introduce el código recibido y elige una contraseña nueva. No necesitas la anterior.'})[mode];
     $('name-field').hidden = !register; $('auth-name').required = register;
-    $('auth-password-field').hidden = verify; $('auth-password').required = !verify;
+    $('auth-password-field').hidden = verify||resetRequest; $('auth-password').required = !(verify||resetRequest);
+    $('auth-password-label').textContent = reset ? 'Nueva contraseña' : 'Contraseña';
+    $('auth-password').placeholder = reset ? 'Tu nueva contraseña' : 'Tu contraseña';
+    $('auth-email').readOnly = reset;
+    if (changed) { $('auth-password').value = ''; $('auth-password').type = 'password'; $('toggle-password').textContent = 'Ver'; $('toggle-password').setAttribute('aria-label','Mostrar contraseña'); $('toggle-password').setAttribute('aria-pressed','false'); }
     $('password-hint').hidden = !(register||reset);
     $('auth-password').autocomplete = register||reset ? 'new-password' : 'current-password';
     $('auth-password').minLength = register||reset ? 8 : 0;
     $('spam-note').hidden = !(verify||reset);
     $('auth-code-field').hidden = !(verify||reset); $('auth-code').required = verify||reset;
     $('auth-code').value=''; $('auth-send-code').hidden = !(verify||reset);
-    $('auth-submit').textContent = ({login:'Iniciar sesión',register:'Crear cuenta',verify:'Verificar correo',reset:'Cambiar contraseña'})[mode];
-    $('auth-verify-link').hidden=verify; $('auth-reset-link').hidden=reset;
+    $('auth-send-code').textContent = reset ? 'Reenviar código' : 'Enviar código';
+    $('auth-submit').textContent = ({login:'Iniciar sesión',register:'Crear cuenta',verify:'Verificar correo','reset-request':'Enviar código',reset:'Restablecer contraseña'})[mode];
+    $('auth-verify-link').hidden=verify; $('auth-reset-link').hidden=resetRequest; $('auth-reset-link').textContent=reset?'Cambiar correo':'¿Olvidaste tu contraseña?';
     showError('auth-error');
     if (changed) motion([$('auth-title'), $('auth-subtitle'), $('auth-form')],250,25);
 }
@@ -180,6 +185,12 @@ $('auth-form').addEventListener('submit',async event => {
     try {
         if (['register','reset'].includes(mode) && (password.length<8 || new TextEncoder().encode(password).length>72)) throw new Error('La contraseña debe tener al menos 8 caracteres y hasta 72 bytes.');
         await refreshCsrf();
+        if (mode==='reset-request') {
+            await request('/auth/recuperar',{method:'POST',json:{email},authRequest:true});
+            $('auth-email').value=email; setAuthMode('reset');
+            notify('Si la cuenta cumple los requisitos, recibirás un código. Revisa también spam.');
+            $('auth-code').focus(); return;
+        }
         if (mode==='register') {
             await request('/auth/registro',{method:'POST',json:{nombre,email,password},authRequest:true});
             $('auth-password').value=''; setAuthMode('verify'); notify('Te hemos enviado un código. Revisa tu correo y la carpeta de spam.'); return;
@@ -195,13 +206,13 @@ $('auth-form').addEventListener('submit',async event => {
     finally { setBusy(button,false); $('login-tab').disabled=$('register-tab').disabled=$('auth-send-code').disabled=false; }
 });
 $('auth-verify-link').onclick=()=>{ if(!$('auth-submit').disabled) { $('auth-password').value=''; setAuthMode('verify'); } };
-$('auth-reset-link').onclick=()=>{ if(!$('auth-submit').disabled) { $('auth-password').value=''; setAuthMode('reset'); } };
+$('auth-reset-link').onclick=()=>{ if(!$('auth-submit').disabled) { $('auth-password').value=''; setAuthMode('reset-request'); } };
 $('auth-send-code').onclick=async()=>{
     const field=$('auth-email'); if(!field.reportValidity())return;
-    const mode=state.authMode; setBusy($('auth-send-code'),true); $('auth-submit').disabled=true; showError('auth-error');
+    const mode=state.authMode; setBusy($('auth-send-code'),true); $('auth-submit').disabled=$('login-tab').disabled=$('register-tab').disabled=true; showError('auth-error');
     try { await request(mode==='verify'?'/auth/reenviar':'/auth/recuperar',{method:'POST',json:{email:field.value.trim().toLowerCase()},authRequest:true}); notify('Si la cuenta cumple los requisitos, recibirás un código. Revisa también spam.'); }
     catch(e){showError('auth-error',e.message);}
-    finally{setBusy($('auth-send-code'),false);$('auth-submit').disabled=false;}
+    finally{setBusy($('auth-send-code'),false);$('auth-submit').disabled=$('login-tab').disabled=$('register-tab').disabled=false;}
 };
 $('login-tab').onclick = () => setAuthMode('login'); $('register-tab').onclick = () => setAuthMode('register');
 $('toggle-password').onclick = () => { const field = $('auth-password'); field.type = field.type === 'password' ? 'text' : 'password'; $('toggle-password').textContent = field.type === 'password' ? 'Ver' : 'Ocultar'; $('toggle-password').setAttribute('aria-label',field.type === 'password' ? 'Mostrar contraseña' : 'Ocultar contraseña'); $('toggle-password').setAttribute('aria-pressed',String(field.type !== 'password')); };
