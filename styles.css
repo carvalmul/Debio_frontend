@@ -1281,3 +1281,55 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 #profile-code-panel { display:grid; gap:.8rem; }
 #view-notifications .panel + .panel { margin-top:1rem; }
 #notification-count { margin-left:auto; }
+
+/* V8: navegación móvil sin el espacio reservado al antiguo selector de tema. */
+.boot-icon { width:82px;height:82px;object-fit:contain; }
+.spam-note { color:var(--muted);background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:11px 13px;line-height:1.55; }
+.topbar-actions { display:flex;gap:8px;align-items:center;flex:none; }
+.theme-quick { display:grid;place-items:center;min-width:42px;padding:10px; }
+.theme-quick svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round; }
+.mobile-menu { display:none; }
+#app-screen .theme-switch { top:auto;right:auto; }
+.tutorial-dialog { width:min(600px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto; }
+.tutorial-conversation { display:grid;grid-template-columns:88px minmax(0,1fr);align-items:start;gap:15px;margin-bottom:16px; }
+.tutorial-mascot { display:grid;justify-items:center;position:relative;padding-top:8px; }
+.mascot-float { position:relative;width:72px;height:80px;display:grid;place-items:center; }
+.mascot-float img { width:70px;height:70px;object-fit:contain; }
+.mascot-mouth { width:15px;height:5px;border-radius:0 0 9px 9px;background:var(--accent);position:absolute;bottom:0;left:calc(50% - 7.5px);transform-origin:center top; }
+.mascot-shadow { width:46px;height:6px;border-radius:50%;background:var(--accent);opacity:.2;margin-top:8px; }
+.mascot-name { font-size:.72rem;font-weight:700;color:var(--muted);margin-top:5px; }
+.tutorial-bubble { position:relative;background:var(--raised);border:1px solid var(--line);border-radius:18px;padding:17px; }
+.tutorial-bubble::before { content:'';position:absolute;left:-7px;top:31px;width:12px;height:12px;background:var(--raised);border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg); }
+.tutorial-bubble h2 { font-size:clamp(1.15rem,4vw,1.5rem); }
+.tutorial-bubble p { font-size:.91rem;line-height:1.6; }
+.tutorial-bubble p.speech-enter { animation:debio-speech .55s ease-out both; }
+.tutorial-demo { min-height:0;padding:16px;margin-bottom:12px; }
+.speaking .mascot-float { animation:mascot-talk .8s ease-in-out 3; }
+.speaking .mascot-mouth { animation:mascot-mouth .24s ease-in-out 10; }
+.speaking .mascot-shadow { animation:mascot-shadow .8s ease-in-out 3; }
+@keyframes mascot-talk { 0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)} }
+@keyframes mascot-mouth { 0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1.6)} }
+@keyframes mascot-shadow { 0%,100%{transform:scale(1)}50%{transform:scale(.75)} }
+@keyframes debio-speech { from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)} }
+@media(max-width:760px) {
+  .auth-screen { padding:24px 18px 26px;min-height:100dvh;align-content:start;gap:23px; }
+  body:has(#app-screen:not([hidden])) .sidebar { padding:12px 15px; }
+  .sidebar { grid-template-columns:minmax(0,1fr) auto;gap:8px; }
+  .mobile-menu { display:flex;grid-column:2;grid-row:1;align-items:center;gap:8px; }
+  .mobile-menu svg { width:20px;height:20px; }
+  .sidebar nav,.sidebar .sidebar-bottom { display:none; }
+  .sidebar.menu-open nav { display:grid;grid-template-columns:1fr;grid-column:1/-1;grid-row:2;gap:3px;padding:5px 0; }
+  .sidebar.menu-open nav .nav-item,.sidebar.menu-open .sidebar-bottom .nav-item { justify-content:flex-start;flex-direction:row;font-size:.95rem;gap:12px;padding:12px; }
+  .sidebar.menu-open .sidebar-bottom { display:grid;grid-column:1/-1;grid-row:3;gap:5px; }
+  .sidebar.menu-open .account { display:flex;padding:12px 4px; }
+  .sidebar.menu-open .tutorial-help span { display:inline; }
+  .workspace { padding:16px 15px; }
+  .topbar { gap:8px;align-items:center;margin-bottom:20px; }
+  .topbar-actions { gap:5px; }
+  .topbar h1 { font-size:clamp(1.25rem,5vw,1.65rem); }
+  .tutorial-conversation { grid-template-columns:60px minmax(0,1fr);gap:10px; }
+  .mascot-float { width:54px;height:60px; }.mascot-float img { width:54px;height:54px; }
+  .tutorial-bubble { padding:12px; }.tutorial-bubble p { font-size:.86rem; }
+  .tutorial-dialog { padding:16px; }
+}
+@media(prefers-reduced-motion:reduce){.speaking .mascot-float,.speaking .mascot-mouth,.speaking .mascot-shadow,.tutorial-bubble p{animation:none!important;}}

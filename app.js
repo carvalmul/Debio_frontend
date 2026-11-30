@@ -129,7 +129,7 @@ for (const id of ['editor','confirm-dialog']) $(id).addEventListener('cancel', e
 });
 function closeDialogs() { document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
 function showAuth() {
-    state.epoch++; loadVersion++; closeDialogs(); $('boot-screen').hidden = true; $('loading').hidden = true; $('refresh').disabled = false; $('refresh').setAttribute('aria-busy','false');
+    state.epoch++; loadVersion++; closeDialogs(); setMobileMenu(false); $('boot-screen').hidden = true; $('loading').hidden = true; $('refresh').disabled = false; $('refresh').setAttribute('aria-busy','false');
     state.user = null; state.csrf = null; state.people = []; state.debts = []; state.balances = null; state.payments = []; state.detailId = null; state.dataReady = false;
     $('notification-count').hidden=true; $('notification-count').textContent='';
     $('app-screen').hidden = true; $('auth-screen').hidden = false; $('auth-password').value = ''; $('auth-password').type = 'password'; $('toggle-password').textContent = 'Ver'; $('toggle-password').setAttribute('aria-label','Mostrar contraseña'); $('toggle-password').setAttribute('aria-pressed','false'); $('auth-name').value = ''; $('auth-email').value = '';
@@ -150,6 +150,7 @@ function setAuthMode(mode) {
     $('password-hint').hidden = !(register||reset);
     $('auth-password').autocomplete = register||reset ? 'new-password' : 'current-password';
     $('auth-password').minLength = register||reset ? 8 : 0;
+    $('spam-note').hidden = !(verify||reset);
     $('auth-code-field').hidden = !(verify||reset); $('auth-code').required = verify||reset;
     $('auth-code').value=''; $('auth-send-code').hidden = !(verify||reset);
     $('auth-submit').textContent = ({login:'Iniciar sesión',register:'Crear cuenta',verify:'Verificar correo',reset:'Cambiar contraseña'})[mode];
@@ -181,7 +182,7 @@ $('auth-form').addEventListener('submit',async event => {
         await refreshCsrf();
         if (mode==='register') {
             await request('/auth/registro',{method:'POST',json:{nombre,email,password},authRequest:true});
-            $('auth-password').value=''; setAuthMode('verify'); notify('Te hemos enviado un código. Revisa tu correo.'); return;
+            $('auth-password').value=''; setAuthMode('verify'); notify('Te hemos enviado un código. Revisa tu correo y la carpeta de spam.'); return;
         }
         if (mode==='verify' || mode==='reset') {
             await request(mode==='verify'?'/auth/verificar':'/auth/restablecer',{method:'POST',json:mode==='verify'?{email,codigo}:{email,codigo,passwordNueva:password},authRequest:true});
@@ -198,7 +199,7 @@ $('auth-reset-link').onclick=()=>{ if(!$('auth-submit').disabled) { $('auth-pass
 $('auth-send-code').onclick=async()=>{
     const field=$('auth-email'); if(!field.reportValidity())return;
     const mode=state.authMode; setBusy($('auth-send-code'),true); $('auth-submit').disabled=true; showError('auth-error');
-    try { await request(mode==='verify'?'/auth/reenviar':'/auth/recuperar',{method:'POST',json:{email:field.value.trim().toLowerCase()},authRequest:true}); notify('Si la cuenta cumple los requisitos, recibirás un código.'); }
+    try { await request(mode==='verify'?'/auth/reenviar':'/auth/recuperar',{method:'POST',json:{email:field.value.trim().toLowerCase()},authRequest:true}); notify('Si la cuenta cumple los requisitos, recibirás un código. Revisa también spam.'); }
     catch(e){showError('auth-error',e.message);}
     finally{setBusy($('auth-send-code'),false);$('auth-submit').disabled=false;}
 };
@@ -234,13 +235,22 @@ async function loadData() {
     finally { if (version === loadVersion) { $('loading').hidden = true; $('refresh').disabled = false; $('refresh').setAttribute('aria-busy','false'); } }
 }
 $('refresh').onclick = loadData;
+function setMobileMenu(open) {
+    const menu = $('mobile-menu');
+    menu.setAttribute('aria-expanded',String(open));
+    menu.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú');
+    menu.closest('.sidebar').classList.toggle('menu-open',open);
+}
+$('mobile-menu').onclick=()=>setMobileMenu($('mobile-menu').getAttribute('aria-expanded')!=='true');
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('mobile-menu').getAttribute('aria-expanded')==='true'){setMobileMenu(false);$('mobile-menu').focus();}});
 function switchView(view) {
     const changed = state.view !== view;
     state.view = view;
+    setMobileMenu(false);
     for (const key of ['dashboard','contacts','debts','payments','notifications','settings']) $('view-'+key).hidden = key !== view;
     document.querySelectorAll('[data-view]').forEach(b => { b.classList.toggle('active',b.dataset.view === view); if (b.dataset.view === view) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
     $('page-title').textContent = {dashboard:'Resumen',contacts:'Personas',debts:'Deudas',payments:'Pagos',notifications:'Notificaciones',settings:'Ajustes'}[view];
-    $('refresh').hidden = view === 'settings';
+    $('refresh').hidden = false;
     if (view === 'settings' && changed && !settingsBusy) fillSettings(state.user);
     renderAll();
     if (changed) animateCurrentContent();
@@ -274,14 +284,19 @@ function renderContacts() {
         const self = eq(p.id,ownId());
         const link=invitations.find(v=>eq(v.personaId,p.id));
         const subtitle=self?'Tu persona propia':link?.estado==='ACEPTADA'?'Amigo en Debio':link?'Amistad inactiva · historial conservado':'Contacto local';
-        return `<div class="contact-row"><div class="contact-info"><span class="avatar">${esc(initial(p.nombre))}</span><div class="row-copy"><strong>${esc(p.nombre)} ${self?'<span class="chip self">Tú</span>':''}</strong><small>${esc(subtitle)}</small></div></div><div class="row-actions">${self?'':actionButton('Editar','edit-contact',p.id)+(link?(link.estado==='ACEPTADA'?actionButton('Dejar de ser amigos','revoke-friend',link.id,'remove'):''):actionButton('Eliminar','delete-contact',p.id,'remove'))}</div></div>`;
+        return `<div class="contact-row"><div class="contact-info"><span class="avatar">${esc(initial(p.nombre))}</span><div class="row-copy"><strong>${esc(p.nombre)} ${self?'<span class="chip self">Tú</span>':''}</strong><small>${esc(subtitle)}</small></div></div><div class="row-actions">${self?'':actionButton('Editar','edit-contact',p.id)+(link?(link.estado==='ACEPTADA'?actionButton('Dejar de ser amigos','revoke-friend',link.id,'remove'):''):(features.contactMerging&&invitations.some(v=>v.estado==='ACEPTADA')?actionButton('Vincular con amigo','link-contact',p.id):'')+actionButton('Eliminar','delete-contact',p.id,'remove'))}</div></div>`;
     }).join('') : empty('No se encontraron personas',q?'Prueba otra búsqueda.':'Añade tu primer contacto.');
 }
 function debtStatus(d) {
     return d.estado==='PENDIENTE'?'Por aceptar':d.estado==='RECHAZADA'?'Rechazada':d.pagada?'Liquidada':'Pendiente';
 }
+function canShareExisting(d) {
+    if (!features.contactMerging || d.compartida || d.pagada || direction(d)==='other') return false;
+    const other = direction(d)==='owing'?d.personaAcreedoraId:d.personaDeudoraId;
+    return invitations.some(v=>v.estado==='ACEPTADA'&&eq(v.personaId,other));
+}
 function debtActions(d) {
-    return (d.puedeAceptar?actionButton('Aceptar','accept-debt',d.id)+actionButton('Rechazar','reject-debt',d.id,'remove'):'')+(d.puedeEditar?actionButton('Editar','edit-debt',d.id):'')+(d.puedeEliminar?actionButton(d.compartida?'Cancelar':'Eliminar','delete-debt',d.id,'remove'):'');
+    return (canShareExisting(d)?actionButton('Proponer a amigo','share-existing',d.id):'')+(d.puedeAceptar?actionButton('Aceptar','accept-debt',d.id)+actionButton('Rechazar','reject-debt',d.id,'remove'):'')+(d.puedeEditar?actionButton('Editar','edit-debt',d.id):'')+(d.puedeEliminar?actionButton(d.compartida?'Cancelar':'Eliminar','delete-debt',d.id,'remove'):'');
 }
 function debtRow(d,compact=false) {
     return `<div class="debt-row"><div class="debt-main"><div class="debt-info"><span class="avatar">${direction(d)==='owed'?'↙':direction(d)==='owing'?'↗':'↔'}</span><div class="row-copy"><strong>${esc(d.concepto)}</strong><small>${esc(names(d))}</small><small>${directionLabel(d)} · <span class="chip ${d.pagada?'paid':''}">${debtStatus(d)}</span>${d.compartida?' · Compartida':''}</small></div></div><div class="amount"><strong class="${dirClass(d)}">${esc(money(d.importePendiente))}</strong><small>de ${esc(money(d.importe))}</small></div></div><div class="row-actions">${actionButton('Ver','detail',d.id)}${compact?'':debtActions(d)}</div></div>`;
@@ -359,7 +374,6 @@ async function saveAccount(event, passwordChange) {
 }
 $('profile-form').onsubmit = e => saveAccount(e,false);
 $('password-form').onsubmit = e => saveAccount(e,true);
-$('settings-tutorial').onclick = () => openTutorial();
 $('profile-email').addEventListener('input',()=>{
     $('profile-code-panel').hidden=$('profile-email').value.trim().toLowerCase()===state.user?.email; $('profile-code').value='';
 });
@@ -370,6 +384,18 @@ $('profile-send-code').onclick=async()=>{
     catch(e){showError('profile-error',e.message);}
     finally{setBusy($('profile-send-code'),false);$('profile-submit').disabled=false;}
 };
+function linkContact(p) {
+    if (!p || eq(p.id,ownId()) || invitations.some(v=>eq(v.personaId,p.id))) return;
+    const friends=invitations.filter(v=>v.estado==='ACEPTADA');
+    if (!friends.length) { notify('Primero agrega al amigo y espera a que acepte.',true); return; }
+    const options=friends.map(v=>`<option value="${esc(v.id)}">${esc(v.nombre)} · ${esc(personName(v.personaId))}</option>`).join('');
+    const pending=state.debts.filter(d=>!d.compartida&&!d.pagada&&direction(d)!=='other'&&(eq(d.personaDeudoraId,p.id)||eq(d.personaAcreedoraId,p.id)));
+    openEditor('Vincular contacto con amigo',`<p class="form-help">Vincula <strong>${esc(p.nombre)}</strong> con una cuenta de Debio que ya haya aceptado tu amistad. Se unificarán ambos contactos, conservando el nombre local y el historial.</p><label>Cuenta del amigo<select name="amistad" required><option value="">Selecciona un amigo</option>${options}</select></label><p class="form-help">${pending.length} deuda(s) pendiente(s) entre tú y este contacto se convertirán en propuestas con sus pagos anteriores. No computarán en los saldos hasta que el amigo las acepte. Si las rechaza o las cancelas, volverán a ser privadas. Las liquidadas y las de terceros permanecerán privadas.</p><label class="split-person"><input type="checkbox" required name="confirmar">Confirmo que ambas personas son la misma y quiero compartir las deudas pendientes.</label>`,async data=>{
+        const id=String(data.get('amistad')||''); if(!byId(friends,id)||!data.get('confirmar'))throw new Error('Confirma la vinculación.');
+        const count=await request(`/amistades/${pathId(id)}/vincular-contacto?${new URLSearchParams({personaId:p.id})}`,{method:'POST'});
+        return `Contacto vinculado. ${count} propuesta(s) enviada(s).`;
+    });
+}
 function addFriend() {
     openEditor('Agregar amigo',`<p class="form-help">Envía una solicitud a su correo. Si tiene una cuenta verificada en Debio, recibirá la solicitud. Al aceptarla, ambos os añadiréis a contactos.</p><label>Correo electrónico<input name="email" type="email" required maxlength="254" placeholder="amigo@email.com"></label>`,async data=>{
         await request('/amistades',{method:'POST',json:{email:String(data.get('email')).trim().toLowerCase()}});
@@ -461,7 +487,7 @@ $('editor-form').onsubmit = async event => {
     catch(e){if(epoch===state.epoch)showError('editor-error',e.message);}
     finally{setBusy(button,false);}
 };
-function askDelete(message,action) { $('confirm-message').textContent=message; confirmAction=action; showError('confirm-error'); $('confirm-dialog').showModal(); }
+function askDelete(message,action,label='Eliminar') { $('confirm-submit').textContent=label; $('confirm-message').textContent=message; confirmAction=action; showError('confirm-error'); $('confirm-dialog').showModal(); }
 $('confirm-submit').onclick = async () => {
     const action=confirmAction, epoch=state.epoch; if(!action)return;
     setBusy($('confirm-submit'),true);showError('confirm-error');
@@ -499,6 +525,8 @@ document.addEventListener('click',event=>{
         case 'new-contact':contactEditor();break;
         case 'edit-contact':if(p)contactEditor(p);break;
         case 'add-friend':addFriend();break;
+        case 'link-contact':linkContact(p);break;
+        case 'share-existing':if(d&&canShareExisting(d))askDelete('¿Compartir esta deuda y su historial de pagos con tu amigo? Hasta que la acepte no contará en los saldos.',async()=>{await request(`/amistades/deudas/${pathId(id)}/compartir`,{method:'POST'});return 'Propuesta enviada.';},'Compartir');break;
         case 'accept-friend':respond(`/amistades/${pathId(id)}/aceptar`,'Amistad aceptada.',button);break;
         case 'revoke-friend':revokeFriend(id);break;
         case 'accept-debt':respond(`/deudas/${pathId(id)}/aceptar`,'Deuda aceptada. Se han aplicado las compensaciones que correspondan.',button);break;
@@ -508,7 +536,7 @@ document.addEventListener('click',event=>{
         case 'new-debt':debtEditor();break;
         case 'edit-debt':if(d)debtEditor(d);break;
         case 'detail':openDetail(id);break;
-        case 'delete-debt':if(d)askDelete(`¿Eliminar «${d.concepto}»? También se eliminarán todos sus pagos. Esta acción no se puede deshacer.`,async()=>{await request(`/deudas/${pathId(id)}`,{method:'DELETE'});if(eq(state.detailId,id))$('debt-dialog').close();return 'Deuda eliminada.';});break;
+        case 'delete-debt':if(d)askDelete(d.compartida?`¿Cancelar la propuesta «${d.concepto}»? Si procedía de una deuda local, volverá a ser privada y conservará sus pagos.`:`¿Eliminar «${d.concepto}»? También se eliminarán todos sus pagos. Esta acción no se puede deshacer.`,async()=>{await request(`/deudas/${pathId(id)}`,{method:'DELETE'});if(eq(state.detailId,id))$('debt-dialog').close();return d.compartida?'Propuesta cancelada.':'Deuda eliminada.';},d.compartida?'Cancelar propuesta':'Eliminar');break;
         case 'edit-payment':if(pay)paymentEditor(pay);break;
         case 'delete-payment':if(pay){const debtId=state.detailId;askDelete(`¿Eliminar el pago de ${money(pay.importe)}? Se recalculará el importe pendiente.`,async()=>{await request(`/deudas/${pathId(debtId)}/pagos/${pathId(id)}`,{method:'DELETE'});return 'Pago eliminado.';});}break;
     }
@@ -534,14 +562,21 @@ function animateCurrentContent() {
 // Tutorial voluntario. Preferencia por cuenta y por navegador, sin crear datos.
 const tutorialMemory = new Set();
 const tutorialSteps = [
-    { title: 'Todo empieza con tus personas', description: 'En Personas, agrega amigos mediante su correo o crea contactos locales. Si aceptan, ambos tendréis el contacto del otro.', demo: '<div class="demo-contact"><span class="demo-avatar">M</span><div><strong>María</strong><small>Contacto</small></div><span class="demo-check">✓</span></div><div class="demo-pill">+ Nueva persona</div>' },
-    { title: 'Registra una deuda', description: 'En Pagos, registra un gasto y selecciona participantes. En Deudas puedes ver las propuestas; tus amigos deben aceptar las deudas compartidas.', demo: '<div class="demo-label">Cena del viernes</div><div class="demo-debt"><span>María → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Pendiente</span>' },
-    { title: 'Controla los pagos parciales', description: 'Abre una deuda con Ver y pulsa Registrar pago. Si María paga 15 €, quedarán 25 € pendientes. Las deudas opuestas aceptadas se compensan automáticamente; los pagos compartidos conservan su historial.', demo: '<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>' },
-    { title: 'Tus cuentas, de un vistazo', description: 'En Resumen verás cuánto debes, cuánto te deben y tu saldo neto. Cuando una deuda se paga por completo, aparece como liquidada. ¡Ya puedes empezar!', demo: '<span class="demo-label">Saldo neto</span><strong class="demo-balance positive">+25,00 €</strong><div class="demo-debt"><span>Me deben</span><strong>25,00 €</strong></div><div class="demo-debt"><span>Debo</span><strong>0,00 €</strong></div>' }
+    {title:'Mira tu resumen',description:'Soy Debio. Aquí te enseño tus tres cifras clave: lo que te deben, lo que debes y tu saldo neto. Si te deben 40 € y debes 15 €, tu saldo es +25 €.',demo:'<span class="demo-label">Saldo neto</span><strong class="demo-balance positive">+25,00 €</strong><div class="demo-debt"><span>Me deben</span><strong>40,00 €</strong></div><div class="demo-debt"><span>Debo</span><strong>15,00 €</strong></div>'},
+    {title:'Añade tus personas',description:'En Personas puedes crear un contacto local, por ejemplo Pedro. No necesita tener una cuenta. Todo lo que anotes con él será privado hasta que decidas compartirlo.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Contacto local</small></div><span class="demo-check">✓</span></div><span class="demo-pill">+ Crear contacto local</span>'},
+    {title:'Invita a un amigo',description:'Si Pedro tiene Debio, agrega su correo. Cuando acepte en Notificaciones, apareceréis en los contactos del otro. No compartiré tus deudas privadas automáticamente solo por aceptar una amistad.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Amigo en Debio</small></div><span class="demo-check">✓</span></div><span class="demo-pill">Solicitud → Aceptar</span>'},
+    {title:'Vincula un contacto existente',description:'¿Ya tenías a Pedro anotado? Pulsa Vincular con amigo, elige su cuenta real y confirma. Conservaré su nombre local e historial. Enviaré las deudas pendientes entre vosotros como propuestas; él deberá aceptarlas. Las deudas de terceros y las liquidadas seguirán siendo privadas.',demo:'<div class="demo-debt"><span>Pedro local + amigo</span><strong>→ 1 contacto</strong></div><span class="demo-pill">Propuestas pendientes</span>'},
+    {title:'Registra una deuda',description:'Pulsa Nueva deuda. Elige quién debe dinero y quién lo recibe, escribe un concepto y un importe. Si Pedro te debe 40 €, selecciona Pedro como deudor y a ti como acreedor.',demo:'<div class="demo-label">Compra del viernes</div><div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Pendiente</span>'},
+    {title:'Acepta las propuestas',description:'Cuando una deuda incluye a un amigo real, le enviaré una propuesta. Hasta que la acepte, no afectará a vuestros saldos. Si no está de acuerdo, puede rechazarla. Las aceptadas no se editan ni eliminan unilateralmente.',demo:'<div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><div class="demo-debt"><span class="demo-pill">Aceptar</span><span class="demo-pill">Rechazar</span></div>'},
+    {title:'Anota pagos parciales',description:'Abre el detalle de una deuda con Ver. Si recibes 15 € de los 40 €, registra ese pago: quedarán 25 €. En deudas compartidas solo el acreedor registra el dinero recibido; el historial queda visible a ambos.',demo:'<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>'},
+    {title:'Reparte tus gastos',description:'En Pagos, registra una cena de 60 €, elige quién pagó y quién participa. Entre tres personas son 20 € cada una. Si tú pagaste y participas, solo tendrás que recuperar 40 €. Los céntimos se reparten sin perder dinero.',demo:'<div class="demo-debt"><span>Tú</span><strong>20 €</strong></div><div class="demo-debt"><span>Pedro</span><strong>20 €</strong></div><div class="demo-debt"><span>María</span><strong>20 €</strong></div>'},
+    {title:'Compenso las deudas opuestas',description:'Si tú debes 12 € a Pedro y él te debe 13 €, al aceptar ambas deudas compensaré 12 € de cada una. Solo quedará 1 € a tu favor. No he transferido dinero: es una compensación con su propio historial.',demo:'<div class="demo-debt"><span>12 € ↔ 13 €</span><strong>−12 €</strong></div><div class="demo-debt"><span>Saldo a tu favor</span><strong class="positive">+1 €</strong></div>'},
+    {title:'No pierdas ninguna notificación',description:'En Notificaciones encontrarás solicitudes de amistad y deudas por aceptar. Pulsa Actualizar para comprobar las novedades. Usa el sol o la luna a su lado para cambiar el tema cuando quieras.',demo:'<div class="demo-contact"><span class="demo-avatar">1</span><div><strong>Nueva propuesta</strong><small>Revisa Notificaciones</small></div><span class="demo-check">↻</span></div>'},
+    {title:'Tu cuenta, bajo control',description:'En Ajustes puedes cambiar tu nombre, correo y contraseña. Te pediré la contraseña actual y, para un nuevo correo, un código. Revisa Spam si no llega. Puedes volver a verme desde Tutorial siempre que quieras. ¡A por esas cuentas claras!',demo:'<span class="demo-label">Ajustes</span><div class="demo-debt"><span>Mi cuenta</span><strong>✓</strong></div><div class="demo-debt"><span>Seguridad</span><strong>✓</strong></div>'}
 ];
 let tutorialIndex = -1;
 let tutorialKey = null;
-function tutorialStorageKey(user) { return `debio-tutorial-v1:${window.DEBIO_API_BASE || location.origin}:${user.id}`; }
+function tutorialStorageKey(user) { return `debio-tutorial-v2:${window.DEBIO_API_BASE || location.origin}:${user.id}`; }
 function tutorialSeen(user) {
     const key = tutorialStorageKey(user);
     try { return tutorialMemory.has(key) || localStorage.getItem(key) === '1'; }
@@ -549,17 +584,23 @@ function tutorialSeen(user) {
 }
 function renderTutorial() {
     const intro = tutorialIndex === -1;
-    const step = intro ? {title:'¡Te damos la bienvenida a Debio!',description:'Aprende a organizar tus deudas en cuatro pasos. El recorrido es opcional y puedes volver a verlo cuando quieras.',demo:'<div class="demo-welcome"><span>✦</span><strong>Tus cuentas claras.</strong><small>Un pequeño recorrido para empezar.</small></div>'} : tutorialSteps[tutorialIndex];
+    const step = intro ? {title:'¡Hola! Soy Debio.',description:'Voy a acompañarte por once pequeños pasos para que tengas tus cuentas claras. Puedes saltarte el recorrido y volver a verme cuando quieras.',demo:'<div class="demo-welcome"><span>✦</span><strong>Tus cuentas claras.</strong><small>Un pequeño recorrido para empezar.</small></div>'} : tutorialSteps[tutorialIndex];
     $('tutorial-counter').textContent = intro ? 'PRIMEROS PASOS' : `PASO ${tutorialIndex + 1} DE ${tutorialSteps.length}`;
     $('tutorial-title').textContent = step.title;
-    $('tutorial-description').textContent = step.description;
+    const description=$('tutorial-description');
+    description.textContent = step.description;
+    description.classList.remove('speech-enter'); void description.offsetWidth; description.classList.add('speech-enter');
     $('tutorial-demo').innerHTML = step.demo; // Solo ejemplos constantes, no datos del usuario.
+    $('tutorial-progress').setAttribute('aria-valuemax',String(tutorialSteps.length));
+    $('tutorial-progress').innerHTML = '<span></span>'.repeat(tutorialSteps.length);
     $('tutorial-progress').setAttribute('aria-valuenow',String(tutorialIndex+1));
     $('tutorial-progress').querySelectorAll('span').forEach((dot,i) => dot.classList.toggle('filled', i <= tutorialIndex));
     $('tutorial-back').hidden = intro;
     $('tutorial-skip').textContent = intro ? 'Ahora no' : 'Omitir';
     $('tutorial-next').textContent = intro ? 'Ver tutorial' : tutorialIndex === tutorialSteps.length-1 ? 'Empezar' : 'Siguiente';
     motion([$('tutorial-slide')], 300, 0);
+    const mascot=$('tutorial-slide').querySelector('.tutorial-mascot');
+    mascot.classList.remove('speaking'); void mascot.offsetWidth; mascot.classList.add('speaking');
 }
 function openTutorial(offer = false) {
     if (!state.user || $('tutorial-dialog').open || document.querySelector('dialog[open]')) return;
@@ -576,7 +617,7 @@ function dismissTutorial() {
     }
     $('tutorial-dialog').close();
 }
-$('tutorial-help').onclick = () => openTutorial();
+$('tutorial-help').onclick = $('settings-tutorial').onclick = () => {setMobileMenu(false);openTutorial();};
 $('tutorial-close').onclick = $('tutorial-skip').onclick = dismissTutorial;
 $('tutorial-next').onclick = () => {
     if (tutorialIndex === tutorialSteps.length-1) dismissTutorial();
