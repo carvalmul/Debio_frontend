@@ -1,0 +1,8 @@
+{
+    "rewrites": [
+        {
+            "source": "/api/:path*",
+            "destination": "https://debio-backend-85293432934.europe-southwest1.run.app/:path*"
+        }
+    ]
+}

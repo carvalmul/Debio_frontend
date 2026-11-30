@@ -1,0 +1,24 @@
+'use strict';
+// Aplicar antes de pintar la página: oscuro por defecto, independientemente del sistema.
+(() => {
+    const key = 'debio-theme';
+    let theme = 'dark';
+    try { if (localStorage.getItem(key) === 'light') theme = 'light'; } catch (_) {}
+    const apply = (value, save = false) => {
+        theme = value === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        if (save) { try { localStorage.setItem(key,theme); } catch (_) {} }
+        const variant = theme === 'dark' ? 'oscuro' : 'claro';
+        document.querySelectorAll('.brand-logo').forEach(img => img.src = `assets/debio-logo-${variant}.svg`);
+        // El favicon negro y transparente es fijo, independiente del tema.
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme === 'dark' ? '#0b1814' : '#f6f8f5');
+        document.querySelectorAll('[data-theme-choice]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.themeChoice === theme)));
+        const description = document.getElementById('theme-description');
+        if (description) description.textContent = theme === 'dark' ? 'Modo noche' : 'Modo día';
+    };
+    apply(theme);
+    document.addEventListener('DOMContentLoaded',() => {
+        apply(theme);
+        document.querySelectorAll('[data-theme-choice]').forEach(button => button.addEventListener('click',() => apply(button.dataset.themeChoice,true)));
+    });
+})();
