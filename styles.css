@@ -1332,3 +1332,23 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 @media(prefers-reduced-motion:reduce){.speaking .mascot-float,.speaking .mascot-shadow,.tutorial-bubble p{animation:none!important;}}
 
 .change-request{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:5px}.change-request small{flex:1 1 100%;color:var(--muted)}
+
+/* v8.6: resumen y tutorial compactos, sin cambiar sus funciones. */
+#view-dashboard .welcome { margin-bottom: 18px; }
+#view-dashboard .stats { margin-bottom: 18px; }
+#view-dashboard .stat { gap: 10px; }
+#view-dashboard .panel-head { margin-bottom: 12px; }
+#view-dashboard .activity-row { padding-block: 10px; }
+.auth-message .brand { margin-bottom: clamp(20px,4vw,48px); }
+.auth-message h1 { margin-block: 12px; }
+.tutorial-dialog { width: min(520px,calc(100% - 24px)); }
+.tutorial-head { margin-bottom: 10px; }
+.tutorial-progress { margin-bottom: 16px; }
+.tutorial-bubble h2 { margin-bottom: 6px; }
+.tutorial-bubble p { line-height: 1.45; }
+.tutorial-demo { gap: 8px; padding: 14px; }
+.tutorial-note { margin: 8px 0 12px; }
+@media (max-width:760px) {
+  .auth-message .brand { margin-bottom: 12px; }
+  .tutorial-demo .demo-debt { flex-wrap: wrap; }
+}

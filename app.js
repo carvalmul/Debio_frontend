@@ -144,7 +144,8 @@ function setAuthMode(mode) {
     $('login-tab').classList.toggle('active',mode==='login'); $('register-tab').classList.toggle('active',register);
     $('login-tab').setAttribute('aria-pressed',String(mode==='login')); $('register-tab').setAttribute('aria-pressed',String(register));
     $('auth-title').textContent = ({login:'Bienvenido a Debio',register:'Crea tu cuenta',verify:'Verifica tu correo','reset-request':'Recupera tu contraseña',reset:'Recupera tu contraseña'})[mode];
-    $('auth-subtitle').textContent = ({login:'Inicia sesión para gestionar tus cuentas.',register:'Empieza a organizar tus deudas en minutos.',verify:'Introduce el código de seis cifras que te enviamos.','reset-request':'Introduce tu correo para solicitar un código de recuperación.',reset:'Introduce el código recibido y elige una contraseña nueva. No necesitas la anterior.'})[mode];
+    $('auth-subtitle').textContent = ({login:'',register:'',verify:'Introduce el código de 6 cifras.','reset-request':'Introduce tu correo.',reset:'Introduce el código y tu nueva contraseña.'})[mode];
+    $('auth-subtitle').hidden = !(verify || resetRequest || reset);
     $('name-field').hidden = !register; $('auth-name').required = register;
     $('auth-password-field').hidden = verify||resetRequest; $('auth-password').required = !(verify||resetRequest);
     $('auth-password-label').textContent = reset ? 'Nueva contraseña' : 'Contraseña';
@@ -157,7 +158,7 @@ function setAuthMode(mode) {
     $('spam-note').hidden = !(verify||reset);
     $('auth-code-field').hidden = !(verify||reset); $('auth-code').required = verify||reset;
     $('auth-code').value=''; $('auth-send-code').hidden = !(verify||reset);
-    $('auth-send-code').textContent = reset ? 'Reenviar código' : 'Enviar código';
+    $('auth-send-code').textContent = 'Reenviar código';
     $('auth-submit').textContent = ({login:'Iniciar sesión',register:'Crear cuenta',verify:'Verificar correo','reset-request':'Enviar código',reset:'Restablecer contraseña'})[mode];
     $('auth-verify-link').hidden=verify; $('auth-reset-link').hidden=resetRequest; $('auth-reset-link').textContent=reset?'Cambiar correo':'¿Olvidaste tu contraseña?';
     showError('auth-error');
@@ -283,7 +284,7 @@ function renderDashboard() {
     const pct = active.length ? Math.round(paid/active.length*100) : 0;
     $('paid-bar').style.width = `${pct}%`; $('paid-caption').textContent = `${pct}% de deudas liquidadas`;
     const sorted = [...pending].sort((a,b)=>cents(b.importePendiente)>cents(a.importePendiente)?1:cents(b.importePendiente)<cents(a.importePendiente)?-1:0).slice(0,5);
-    $('dashboard-debts').innerHTML = sorted.length ? sorted.map(d=>debtRow(d,true)).join('') : empty('No tienes deudas pendientes','Tus cuentas están al día.');
+    $('dashboard-debts').innerHTML = sorted.length ? sorted.map(d=>debtRow(d,true)).join('') : empty('Todo al día.','');
 }
 function renderContacts() {
     if (!state.dataReady) return;
@@ -589,17 +590,14 @@ function animateCurrentContent() {
 // Tutorial voluntario. Preferencia por cuenta y por navegador, sin crear datos.
 const tutorialMemory = new Set();
 const tutorialSteps = [
-    {title:'Mira tu resumen',description:'Soy Debio. Aquí te enseño tus tres cifras clave: lo que te deben, lo que debes y tu saldo neto. Si te deben 40 € y debes 15 €, tu saldo es +25 €.',demo:'<span class="demo-label">Saldo neto</span><strong class="demo-balance positive">+25,00 €</strong><div class="demo-debt"><span>Me deben</span><strong>40,00 €</strong></div><div class="demo-debt"><span>Debo</span><strong>15,00 €</strong></div>'},
-    {title:'Añade tus personas',description:'En Personas puedes crear un contacto local, por ejemplo Pedro. No necesita tener una cuenta. Todo lo que anotes con él será privado hasta que decidas compartirlo.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Contacto local</small></div><span class="demo-check">✓</span></div><span class="demo-pill">+ Crear contacto local</span>'},
-    {title:'Invita a un amigo',description:'Si Pedro tiene Debio, agrega su correo. Cuando acepte en Notificaciones, apareceréis en los contactos del otro. No compartiré tus deudas privadas automáticamente solo por aceptar una amistad.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Amigo en Debio</small></div><span class="demo-check">✓</span></div><span class="demo-pill">Solicitud → Aceptar</span>'},
-    {title:'Vincula un contacto existente',description:'¿Ya tenías a Pedro anotado? Pulsa Relacionar con amigo, elige su cuenta real y confirma. Conservaré los dos contactos y enviaré las deudas pendientes y liquidadas con todos sus pagos para que las acepte. Después podrás conservar el local o eliminarlo cuando esté vacío. Las deudas de terceros siguen privadas.',demo:'<div class="demo-debt"><span>Pedro local + amigo</span><strong>→ 2 contactos relacionados</strong></div><span class="demo-pill">Propuestas pendientes</span>'},
-    {title:'Registra una deuda',description:'Pulsa Nueva deuda. Elige quién debe dinero y quién lo recibe, escribe un concepto y un importe. Si Pedro te debe 40 €, selecciona Pedro como deudor y a ti como acreedor.',demo:'<div class="demo-label">Compra del viernes</div><div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Pendiente</span>'},
-    {title:'Acepta las propuestas',description:'Cuando una deuda incluye a un amigo real, le enviaré una propuesta. Hasta que la acepte, no afectará a vuestros saldos. Si no está de acuerdo, puede rechazarla. Las aceptadas permiten solicitar cambios que el otro debe confirmar. No se eliminan si tienen pagos o compensaciones.',demo:'<div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><div class="demo-debt"><span class="demo-pill">Aceptar</span><span class="demo-pill">Rechazar</span></div>'},
-    {title:'Registra devoluciones',description:'Abre el detalle con Ver deuda y pagos. Si recibes 15 € de los 40 €, pulsa Registrar devolución: quedarán 25 €. En deudas compartidas solo el acreedor registra el dinero recibido; el historial queda visible a ambos.',demo:'<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>'},
-    {title:'Reparte tus gastos',description:'En Deudas, pulsa Repartir gasto para una cena de 60 €, elige quién pagó y quién participa. Entre tres personas son 20 € cada una. Si tú pagaste y participas, solo tendrás que recuperar 40 €. Los céntimos se reparten sin perder dinero.',demo:'<div class="demo-debt"><span>Tú</span><strong>20 €</strong></div><div class="demo-debt"><span>Pedro</span><strong>20 €</strong></div><div class="demo-debt"><span>María</span><strong>20 €</strong></div>'},
-    {title:'Compenso las deudas opuestas',description:'Si tú debes 12 € a Pedro y él te debe 13 €, al aceptar ambas deudas compensaré 12 € de cada una. Solo quedará 1 € a tu favor. No he transferido dinero: es una compensación con su propio historial.',demo:'<div class="demo-debt"><span>12 € ↔ 13 €</span><strong>−12 €</strong></div><div class="demo-debt"><span>Saldo a tu favor</span><strong class="positive">+1 €</strong></div>'},
-    {title:'No pierdas ninguna notificación',description:'En Notificaciones encontrarás solicitudes de amistad y deudas por aceptar. Pulsa Actualizar para comprobar las novedades. Usa el sol o la luna a su lado para cambiar el tema cuando quieras.',demo:'<div class="demo-contact"><span class="demo-avatar">1</span><div><strong>Nueva propuesta</strong><small>Revisa Notificaciones</small></div><span class="demo-check">↻</span></div>'},
-    {title:'Tu cuenta, bajo control',description:'En Ajustes puedes cambiar tu nombre, correo y contraseña. Te pediré la contraseña actual y, para un nuevo correo, un código. Revisa Spam si no llega. Puedes volver a verme desde Tutorial siempre que quieras. ¡A por esas cuentas claras!',demo:'<span class="demo-label">Ajustes</span><div class="demo-debt"><span>Mi cuenta</span><strong>✓</strong></div><div class="demo-debt"><span>Seguridad</span><strong>✓</strong></div>'}
+    {title:'Tu saldo',description:'Resto lo que debes de lo que te deben.',demo:'<span class="demo-label">Saldo neto</span><strong class="demo-balance positive">+25,00 €</strong><div class="demo-debt"><span>Me deben</span><strong>40,00 €</strong></div><div class="demo-debt"><span>Debo</span><strong>15,00 €</strong></div>'},
+    {title:'Tus personas',description:'Crea contactos privados o invita a amigos por correo.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Contacto local</small></div></div><div class="demo-contact"><span class="demo-avatar">M</span><div><strong>María</strong><small>Amiga en Debio</small></div><span class="demo-check">✓</span></div>'},
+    {title:'Relaciona contactos',description:'Relaciona un contacto con su cuenta real. Le enviaré su historial para que lo acepte.',demo:'<div class="demo-debt"><span>Pedro local</span><span class="demo-check">↔</span><span>Pedro amigo</span></div><span class="demo-pill">Compartir historial</span>'},
+    {title:'Crea una deuda',description:'Indica quién debe y cuánto. Si es un amigo, deberá aceptar la deuda y sus cambios.',demo:'<div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Por aceptar</span>'},
+    {title:'Registra una devolución',description:'¿Te devuelven dinero? Abre la deuda y registra el importe recibido.',demo:'<div class="demo-debt"><span>Devuelto</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente de 40 €</span><strong>25,00 €</strong></div>'},
+    {title:'Reparte un gasto',description:'Elige quién pagó y quién participa. Yo calculo cada parte.',demo:'<span class="demo-label">Cena · 60 €</span><div class="demo-debt"><span>Tú</span><strong>20 €</strong></div><div class="demo-debt"><span>Pedro</span><strong>20 €</strong></div><div class="demo-debt"><span>María</span><strong>20 €</strong></div>'},
+    {title:'Compensación automática',description:'Compenso las deudas aceptadas en sentidos opuestos, sin mover dinero.',demo:'<div class="demo-debt"><span>Debes 12 € · Te deben 13 €</span></div><div class="demo-debt"><span>A tu favor</span><strong class="positive">+1 €</strong></div>'},
+    {title:'¡Todo listo!',description:'Revisa tus solicitudes en Notificaciones y cambia tu perfil en Ajustes.',demo:'<div class="demo-debt"><span>Notificaciones</span><strong>✓</strong></div><div class="demo-debt"><span>Ajustes</span><strong>✓</strong></div>'}
 ];
 let tutorialIndex = -1;
 let tutorialKey = null;
@@ -611,7 +609,7 @@ function tutorialSeen(user) {
 }
 function renderTutorial() {
     const intro = tutorialIndex === -1;
-    const step = intro ? {title:'¡Hola! Soy Debio.',description:'Voy a acompañarte por once pequeños pasos para que tengas tus cuentas claras. Puedes saltarte el recorrido y volver a verme cuando quieras.',demo:'<div class="demo-welcome"><span>✦</span><strong>Tus cuentas claras.</strong><small>Un pequeño recorrido para empezar.</small></div>'} : tutorialSteps[tutorialIndex];
+    const step = intro ? {title:'¡Hola! Soy Debio.',description:'Te enseño lo básico en unos pasos. Puedes volver cuando quieras.',demo:'<div class="demo-welcome"><strong>¡Vamos!</strong></div>'} : tutorialSteps[tutorialIndex];
     $('tutorial-counter').textContent = intro ? 'PRIMEROS PASOS' : `PASO ${tutorialIndex + 1} DE ${tutorialSteps.length}`;
     $('tutorial-title').textContent = step.title;
     const description=$('tutorial-description');
