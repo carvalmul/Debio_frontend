@@ -229,6 +229,9 @@ async function loadData() {
     $('loading').hidden = false; $('refresh').disabled = true; $('refresh').setAttribute('aria-busy','true'); showError('app-error');
     if (!state.dataReady) renderAll();
     try {
+        // Reconciliar deudas antiguas antes de consultar los saldos.
+        await request('/deudas/compensar', {method:'POST'});
+        if (epoch !== state.epoch || version !== loadVersion) return;
         const id = ownId(); const endpoints = ['/personas','/deudas'];
         if (id != null) endpoints.push(...['total-que-debo','total-que-me-deben','saldo-neto'].map(p=>`/deudas/${p}?personaId=${pathId(id)}`));
         const [people,debts,owing,owed,net] = await Promise.all(endpoints.map(p => request(p)));
@@ -321,10 +324,10 @@ function sharedChangeActions(d) {
     return (d.puedeSolicitarCambio?actionButton('Solicitar edición','request-edit',d.id):'')+(d.puedeSolicitarEliminar?actionButton('Solicitar eliminación','request-delete',d.id,'remove'):d.puedeSolicitarCambio?'<small class="muted">Las deudas con pagos o compensaciones conservan su historial.</small>':'');
 }
 function debtActions(d) {
-    return (canShareExisting(d)?actionButton('Proponer a amigo','share-existing',d.id):'')+(d.puedeAceptar?actionButton('Aceptar','accept-debt',d.id)+actionButton('Rechazar','reject-debt',d.id,'remove'):'')+(d.puedeEditar?actionButton('Editar','edit-debt',d.id):'')+(d.puedeEliminar?actionButton(d.compartida?'Cancelar':'Eliminar','delete-debt',d.id,'remove'):'')+(d.compartida&&d.estado==='ACEPTADA'?sharedChangeActions(d):'');
+    return (canShareExisting(d)?actionButton('Proponer a amigo','share-existing',d.id):'')+(d.puedeAceptar?actionButton('Aceptar','accept-debt',d.id)+actionButton('Rechazar','reject-debt',d.id,'remove'):'')+(d.puedeEditar?actionButton('Editar','edit-debt',d.id):'')+(d.puedeEliminar?actionButton(d.compartida?'Cancelar':'Eliminar','delete-debt',d.id,'remove'):'')+(d.compartida&&d.estado==='ACEPTADA'?sharedChangeActions(d):!d.compartida&&!d.puedeEliminar?'<small class="muted">Historial de compensación protegido.</small>':'');
 }
 function debtRow(d,compact=false) {
-    return `<div class="debt-row"><div class="debt-main"><div class="debt-info"><span class="avatar">${direction(d)==='owed'?'↙':direction(d)==='owing'?'↗':'↔'}</span><div class="row-copy"><strong>${esc(d.concepto)}</strong><small>${esc(names(d))}</small><small>${directionLabel(d)} · <span class="chip ${d.pagada?'paid':''}">${debtStatus(d)}</span>${d.compartida?' · Compartida':''}</small></div></div><div class="amount"><strong class="${dirClass(d)}">${esc(money(d.importePendiente))}</strong><small>de ${esc(money(d.importe))}</small></div></div><div class="row-actions">${actionButton('Ver deuda y pagos','detail',d.id)}${!compact&&d.puedeRegistrarPago&&!d.pagada&&cents(d.importePendiente)>0n?actionButton('Registrar devolución','quick-payment',d.id):''}${compact?'':debtActions(d)}</div></div>`;
+    return `<div class="debt-row"><div class="debt-main"><div class="debt-info"><span class="avatar">${direction(d)==='owed'?'↙':direction(d)==='owing'?'↗':'↔'}</span><div class="row-copy"><strong>${esc(d.concepto)}</strong><small>${esc(names(d))}</small><small>${directionLabel(d)} · <span class="chip ${d.pagada?'paid':''}">${debtStatus(d)}</span>${d.compartida?' · Compartida':''}</small></div></div><div class="amount"><strong class="${dirClass(d)}">${esc(money(d.importePendiente))}</strong><small>de ${esc(money(d.importe))}</small></div></div><div class="row-actions">${actionButton('Ver deuda y pagos','detail',d.id)}${!compact&&d.puedeRegistrarPago&&!d.pagada&&cents(d.importePendiente)>0n?actionButton('Registrar pago','quick-payment',d.id):''}${compact?'':debtActions(d)}</div></div>`;
 }
 function renderDebts() {
     if (!state.dataReady) return;
@@ -447,47 +450,95 @@ function personOptions(selected) {
     return '<option value="">Selecciona una persona</option>'+state.people.filter(p=>!invitations.some(v=>eq(v.personaId,p.id)&&v.estado!=='ACEPTADA')||eq(p.id,selected)).map(p=>`<option value="${esc(p.id)}" ${eq(p.id,selected)?'selected':''}>${esc(p.nombre)}${eq(p.id,ownId())?' (tú)':p.amistadLocalId!=null?' (local relacionado)':invitations.some(v=>eq(v.personaId,p.id))?' (amigo en Debio)':''}</option>`).join('');
 }
 function debtEditor(d, requestChange=false) {
+    if (!d) { newDebtEditor(); return; }
     if (!state.dataReady) { notify('Espera a que se carguen tus datos.',true); return; }
     if (state.people.length < 2) { switchView('contacts'); notify('Necesitas al menos dos personas para crear una deuda.',true); contactEditor(); return; }
-    openEditor(requestChange?'Solicitar edición':d?'Editar deuda':'Nueva deuda',`<label>Concepto<input name="concepto" required maxlength="255" value="${esc(d?.concepto||'')}" placeholder="Ej. Cena del viernes"></label><label>¿Quién debe el dinero?<select name="deudor" required>${personOptions(d?.personaDeudoraId ?? ownId())}</select></label><label>¿A quién se lo debe?<select name="acreedor" required>${personOptions(d?.personaAcreedoraId)}</select></label><label>Importe total (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${d?esc(decimal(d.importe).replace('.',',')):''}"></label>${requestChange?'<p class="form-help">Tu amigo debe confirmar el nuevo concepto e importe. Mientras tanto se conserva la deuda actual.</p>':d?.compartida?'<p class="form-help">Puedes cambiar el concepto y el importe de tu propuesta pendiente, pero no sus participantes. Tu amigo deberá revisar la nueva versión.</p>':''}${d?`<p class="form-help">Ya pagado: ${esc(money(d.totalPagado))}. El nuevo importe no puede ser inferior.</p>`:''}`,async data=>{
+    openEditor(requestChange?'Solicitar edición':d?'Editar deuda':'Nueva deuda',`<label>Concepto<input name="concepto" required maxlength="255" value="${esc(d?.concepto||'')}" placeholder="Ej. Cena del viernes"></label><label>¿Quién debe el dinero?<select name="deudor" required>${personOptions(d?.personaDeudoraId ?? ownId())}</select></label><label>¿A quién se lo debe?<select name="acreedor" required>${personOptions(d?.personaAcreedoraId)}</select></label><label>Importe total (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${d?esc(decimal(d.importe).replace('.',',')):''}"></label>${requestChange?'<p class="form-help">Tu amigo debe confirmar el nuevo concepto e importe. Mientras tanto se conserva la deuda actual.</p>':d?.compartida?'<p class="form-help">Puedes cambiar el concepto y el importe de tu propuesta pendiente, pero no sus participantes. Tu amigo deberá revisar la nueva versión.</p>':''}${d?`<p class="form-help">Ya saldado: ${esc(money(d.totalPagado))}. El nuevo importe no puede ser inferior.</p>`:''}`,async data=>{
         const concepto=String(data.get('concepto')).trim(), deudor=String(data.get('deudor')), acreedor=String(data.get('acreedor')), importe=amountInput(data.get('importe'));
         if(!concepto) throw new Error('Introduce un concepto.');
         if(!byId(state.people,deudor)||!byId(state.people,acreedor)||!/^\d+$/.test(deudor)||!/^\d+$/.test(acreedor)) throw new Error('Selecciona dos personas válidas.');
         if(eq(deudor,acreedor)) throw new Error('Una persona no puede deberse dinero a sí misma.');
+        if(!eq(deudor,ownId())&&!eq(acreedor,ownId())) throw new Error('Debes ser el deudor o el acreedor.');
         if(d?.compartida&&(!eq(deudor,d.personaDeudoraId)||!eq(acreedor,d.personaAcreedoraId)))throw new Error('No puedes cambiar los participantes de una deuda compartida.');
         if(d && cents(importe)<cents(d.totalPagado)) throw new Error('El importe no puede ser inferior al total ya pagado.');
         const body=`{"personaDeudoraId":${deudor},"personaAcreedoraId":${acreedor},"concepto":${JSON.stringify(concepto)},"importe":${importe}}`;
         await request(requestChange?`/deudas/${pathId(d.id)}/solicitar-edicion`:d?`/deudas/${pathId(d.id)}`:'/deudas',{method:d&&!requestChange?'PUT':'POST',body});
         return requestChange?'Solicitud enviada. La deuda no cambia hasta que tu amigo acepte.':d?'Deuda actualizada.':'Deuda creada.';
     });
-}
-// Reparto equitativo de un gasto ya adelantado. El servidor repite todos los cálculos.
-function splitEditor() {
-    if (!state.dataReady) { notify('Espera a que se carguen tus datos.',true); return; }
-    if (state.people.length < 2) { switchView('contacts'); notify('Añade al menos un contacto antes de dividir un gasto.',true); return; }
-    const fields=`<label>Concepto<input name="concepto" required maxlength="255" placeholder="Ej. Cena del viernes"></label><label>Pagado por<input value="Tú" readonly><input type="hidden" name="pagador" value="${esc(ownId())}"></label><label>Importe total (€)<input name="importe" inputmode="decimal" required placeholder="0,00"></label><fieldset class="split-participants"><legend>¿Entre quiénes se reparte?</legend><p class="form-help">Selecciona una o varias personas. Inclúyete si también te corresponde una parte. Las deudas de amigos requieren su aceptación.</p>${state.people.filter(p=>!invitations.some(v=>eq(v.personaId,p.id)&&v.estado!=='ACEPTADA')).map(p=>`<label class="split-person"><input type="checkbox" name="participantes" value="${esc(p.id)}" ><span>${esc(p.nombre)}${eq(p.id,ownId())?' (tú)':p.amistadLocalId!=null?' (local relacionado)':invitations.some(v=>eq(v.personaId,p.id))?' (amigo en Debio)':''}</span></label>`).join('')}</fieldset><div id="split-preview" class="split-preview" aria-live="polite">Selecciona los participantes e introduce un importe.</div>`;
-    function reparto(data) {
-        const pagador=String(data.get('pagador')), ids=data.getAll('participantes').map(String).sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0);
-        if (!byId(state.people,pagador) || ids.some(id=>!byId(state.people,id)||!/^\d+$/.test(id)) || !/^\d+$/.test(pagador)) throw new Error('Selecciona personas válidas.');
-        if(ids.length<1||ids.length>100||ids.every(id=>eq(id,pagador))) throw new Error('Selecciona al menos una persona distinta de ti.');
-        const importe=amountInput(data.get('importe')), total=cents(importe), n=BigInt(ids.length);
-        if(total<n) throw new Error('Debe corresponder al menos un céntimo por participante.');
-        const base=total/n, resto=total%n;
-        return {pagador,ids,importe,partes:ids.map((id,i)=>({id,valor:base+(BigInt(i)<resto?1n:0n)}))};
+    const deudorSelect=$('editor-fields').querySelector('[name="deudor"]');
+    const acreedorSelect=$('editor-fields').querySelector('[name="acreedor"]');
+    function limitarParticipantes(cambiado) {
+        if(d.compartida||!d.puedeEliminar) {
+            for(const select of [deudorSelect,acreedorSelect]) for(const option of select.options) option.disabled=!option.selected;
+            return;
+        }
+        const otro=cambiado===deudorSelect?acreedorSelect:deudorSelect;
+        if(cambiado.value&&!eq(cambiado.value,ownId())) otro.value=String(ownId());
+        if(eq(deudorSelect.value,acreedorSelect.value)) otro.value='';
+        for(const [select,opuesto] of [[deudorSelect,acreedorSelect],[acreedorSelect,deudorSelect]]) {
+            for(const option of select.options) option.disabled=!!option.value&&(eq(option.value,opuesto.value)|| (!!opuesto.value&&!eq(opuesto.value,ownId())&&!eq(option.value,ownId())));
+        }
     }
-    openEditor('Repartir gasto',fields,async data=>{
-        const r=reparto(data), concepto=String(data.get('concepto')).trim();
+    // Permitir cambiar de sentido eligiendo primero la opción vacía.
+    deudorSelect.onchange=()=>limitarParticipantes(deudorSelect);
+    acreedorSelect.onchange=()=>limitarParticipantes(acreedorSelect);
+    if(d.compartida||eq(deudorSelect.value,ownId())||eq(acreedorSelect.value,ownId())) limitarParticipantes(deudorSelect);
+
+}
+// Crear una deuda individual o dividir un gasto desde el mismo formulario.
+function newDebtEditor() {
+    if (!state.dataReady) { notify('Espera a que se carguen tus datos.',true); return; }
+    const propia = String(ownId());
+    const disponibles = state.people.filter(p=>!eq(p.id,propia)&&!invitations.some(v=>eq(v.personaId,p.id)&&v.estado!=='ACEPTADA'));
+    if (!disponibles.length) { switchView('contacts'); notify('Añade un contacto antes de crear una deuda.',true); contactEditor(); return; }
+    const etiqueta = p => `${esc(p.nombre)}${p.amistadLocalId!=null?' (local relacionado)':invitations.some(v=>eq(v.personaId,p.id))?' (amigo en Debio)':''}`;
+    const opciones = '<option value="">Selecciona una persona</option>'+disponibles.map(p=>`<option value="${esc(p.id)}">${etiqueta(p)}</option>`).join('');
+    const fields = `<label>Concepto<input name="concepto" required maxlength="255" placeholder="Ej. Cena del viernes"></label>
+        <label>Tipo de deuda<select name="sentido" id="new-debt-direction"><option value="owed">Me deben dinero</option><option value="owing">Debo dinero</option></select></label>
+        <div id="debt-owed-fields"><fieldset class="split-participants"><legend>¿Quién te debe dinero?</legend><p class="form-help">Selecciona una persona o varias para repartir el importe.</p>${disponibles.map(p=>`<label class="split-person"><input type="checkbox" name="participantes" value="${esc(p.id)}"><span>${etiqueta(p)}</span></label>`).join('')}<label class="split-person split-own"><input type="checkbox" name="participantes" value="${esc(propia)}"><span>Incluir mi parte en el reparto (tú)</span></label></fieldset></div>
+        <div id="debt-owing-fields" hidden><label>¿A quién le debes dinero?<select name="acreedor" disabled>${opciones}</select></label></div>
+        <label>Importe total (€)<input name="importe" inputmode="decimal" required placeholder="0,00"></label><div id="split-preview" class="split-preview" aria-live="polite" hidden></div>`;
+    const valid = id => disponibles.some(p=>eq(p.id,id));
+    function reparto(data) {
+        const ids = data.getAll('participantes').map(String).sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0);
+        if(!ids.length || ids.length>100 || !ids.some(valid) || ids.some(id=>!eq(id,propia)&&!valid(id)) || new Set(ids).size!==ids.length) throw new Error('Selecciona al menos un contacto válido.');
+        const importe = amountInput(data.get('importe')), total = cents(importe), n = BigInt(ids.length);
+        if(total<n) throw new Error('Debe corresponder al menos un céntimo por participante.');
+        return {ids,importe,partes:ids.map((id,i)=>({id,valor:total/n+(BigInt(i)<total%n?1n:0n)}))};
+    }
+    async function individual(deudor,acreedor,concepto,importe) {
+        const body=`{"personaDeudoraId":${deudor},"personaAcreedoraId":${acreedor},"concepto":${JSON.stringify(concepto)},"importe":${importe}}`;
+        await request('/deudas',{method:'POST',body});
+        return 'Deuda creada.';
+    }
+    openEditor('Nueva deuda',fields,async data=>{
+        const concepto=String(data.get('concepto')).trim();
         if(!concepto) throw new Error('Introduce un concepto.');
-        const body=`{"concepto":${JSON.stringify(concepto)},"pagadorId":${r.pagador},"importe":${r.importe},"participantes":[${r.ids.join(',')}]}`;
-        if(r.ids.length===1){const one=`{"personaDeudoraId":${r.ids[0]},"personaAcreedoraId":${r.pagador},"concepto":${JSON.stringify(concepto)},"importe":${r.importe}}`;await request('/deudas',{method:'POST',body:one});return 'Gasto registrado.';}
+        if(data.get('sentido')==='owing') {
+            const acreedor=String(data.get('acreedor'));
+            if(!valid(acreedor)) throw new Error('Selecciona un contacto válido.');
+            return individual(propia,acreedor,concepto,amountInput(data.get('importe')));
+        }
+        const r=reparto(data);
+        if(r.ids.length===1) return individual(r.ids[0],propia,concepto,r.importe);
+        const body=`{"concepto":${JSON.stringify(concepto)},"pagadorId":${propia},"importe":${r.importe},"participantes":[${r.ids.join(',')}]}`;
         const result=await request('/deudas/dividir',{method:'POST',body});
-        if(!Array.isArray(result)) throw new Error('No se pudo confirmar el reparto. Actualiza las deudas antes de volver a intentarlo.');
+        if(!Array.isArray(result)) throw new Error('No se pudo confirmar el reparto. Actualiza antes de volver a intentarlo.');
         return `Gasto dividido: ${result.length} deudas creadas.`;
     });
-    function preview(){
-        const el=$('split-preview'); if(!el)return;
-        try { const r=reparto(new FormData($('editor-form')));
-            el.innerHTML=`<strong>Vista previa</strong>${r.partes.map(p=>`<div class="split-line"><span>${esc(personName(p.id))}${eq(p.id,r.pagador)?' · parte propia':''}</span><strong>${esc(money(`${p.valor/100n}.${String(p.valor%100n).padStart(2,'0')}`))}</strong></div>`).join('')}<small class="muted">Se crearán ${r.ids.filter(id=>!eq(id,r.pagador)).length} deudas a favor de ${esc(personName(r.pagador))}.</small>`;
+    function preview() {
+        const owing=$('new-debt-direction').value==='owing';
+        $('debt-owed-fields').hidden=owing;
+        $('debt-owing-fields').hidden=!owing;
+        for(const input of $('debt-owed-fields').querySelectorAll('input')) input.disabled=owing;
+        const creditor=$('debt-owing-fields').querySelector('select');
+        creditor.disabled=!owing; creditor.required=owing;
+        const data=new FormData($('editor-form')), el=$('split-preview');
+        el.hidden=owing||data.getAll('participantes').length<2;
+        if(el.hidden) return;
+        try {
+            const r=reparto(data);
+            el.innerHTML=`<strong>Reparto del importe</strong>${r.partes.map(p=>`<div class="split-line"><span>${esc(personName(p.id))}${eq(p.id,propia)?' · parte propia':''}</span><strong>${esc(money(`${p.valor/100n}.${String(p.valor%100n).padStart(2,'0')}`))}</strong></div>`).join('')}<small class="muted">Se crearán ${r.ids.filter(id=>!eq(id,propia)).length} deudas. Las de tus amigos requieren aceptación.</small>`;
         } catch(e) { el.textContent=e.message; }
     }
     $('editor-fields').oninput=preview; preview();
@@ -496,10 +547,10 @@ function paymentEditor(p) {
     const d = byId(state.debts,state.detailId); if(!d||!d.puedeRegistrarPago||(p&&d.compartida)) return;
     const max = cents(d.importePendiente)+(p?cents(p.importe):0n);
     const maxText = `${max/100n}.${String(max%100n).padStart(2,'0')}`;
-    openEditor(p?'Editar devolución':'Registrar devolución',`<label>Dinero devuelto (€)<input name="importe" required inputmode="decimal" placeholder="0,00" value="${p?esc(decimal(p.importe).replace('.',',')):''}"></label><p class="form-help">Máximo disponible: ${esc(money(maxText))}</p>`,async data=>{
+    openEditor(p?'Editar pago':'Registrar pago',`<label>Importe del pago (€)<input name="importe" required inputmode="decimal" placeholder="0,00" value="${p?esc(decimal(p.importe).replace('.',',')):''}"></label><p class="form-help">Máximo disponible: ${esc(money(maxText))}</p>`,async data=>{
         const importe=amountInput(data.get('importe')); if(cents(importe)>max) throw new Error('El pago supera el importe disponible.');
         await request(`/deudas/${pathId(d.id)}/pagos${p?'/'+pathId(p.id):''}?${new URLSearchParams({importe})}`,{method:p?'PUT':'POST'});
-        return p?'Devolución actualizada.':'Devolución registrada.';
+        return p?'Pago actualizado.':'Pago registrado.';
     });
 }
 $('editor-form').onsubmit = async event => {
@@ -528,7 +579,7 @@ async function refreshDetail() {
         if(epoch!==state.epoch||!eq(id,state.detailId)||!$('debt-dialog').open)return;
         const idx=state.debts.findIndex(d=>eq(d.id,id));if(idx!==-1)state.debts[idx]=debt;else state.debts.push(debt);state.payments=payments;renderAll();
         $('detail-title').textContent=debt.concepto;
-        $('detail-content').innerHTML=`<div class="detail-top"><div><p>${esc(names(debt))}</p><p class="muted">${directionLabel(debt)}</p></div><span class="chip ${debt.pagada?'paid':''}">${debtStatus(debt)}</span></div><div class="detail-summary"><div><small>Importe total</small><strong>${esc(money(debt.importe))}</strong></div><div><small>Pagado</small><strong class="positive">${esc(money(debt.totalPagado))}</strong></div><div><small>Pendiente</small><strong>${esc(money(debt.importePendiente))}</strong></div></div><div class="detail-actions">${debtActions(debt)}</div><h3 class="detail-heading">Historial de pagos</h3>${payments.length?payments.map(p=>`<div class="payment-row"><div class="row-copy"><strong>${esc(money(p.importe))}</strong><small>${esc(formatDate(p.fecha))} · ${p.tipo==='COMPENSACION'?'Compensación (sin movimiento de dinero)':'Pago'}</small></div><div class="row-actions">${debt.compartida||p.tipo==='COMPENSACION'?'':actionButton('Editar','edit-payment',p.id)+actionButton('Eliminar','delete-payment',p.id,'remove')}</div></div>`).join(''):empty('Todavía no hay pagos','Registra un pago parcial o liquida la deuda.')}`;
+        $('detail-content').innerHTML=`<div class="detail-top"><div><p>${esc(names(debt))}</p><p class="muted">${directionLabel(debt)}</p></div><span class="chip ${debt.pagada?'paid':''}">${debtStatus(debt)}</span></div><div class="detail-summary"><div><small>Importe total</small><strong>${esc(money(debt.importe))}</strong></div><div><small>Saldado</small><strong class="positive">${esc(money(debt.totalPagado))}</strong></div><div><small>Pendiente</small><strong>${esc(money(debt.importePendiente))}</strong></div></div><div class="detail-actions">${debtActions(debt)}</div><h3 class="detail-heading">Historial de pagos</h3>${payments.length?payments.map(p=>`<div class="payment-row"><div class="row-copy"><strong>${esc(money(p.importe))}</strong><small>${esc(formatDate(p.fecha))} · ${p.tipo==='COMPENSACION'?'Compensación (sin movimiento de dinero)':'Pago'}</small></div><div class="row-actions">${debt.compartida||p.tipo==='COMPENSACION'?'':actionButton('Editar','edit-payment',p.id)+actionButton('Eliminar','delete-payment',p.id,'remove')}</div></div>`).join(''):empty('Todavía no hay pagos','Registra un pago parcial o liquida la deuda.')}`;
         $('add-payment').disabled=!debt.puedeRegistrarPago||debt.pagada||cents(debt.importePendiente)<=0n; $('add-payment').hidden=!debt.puedeRegistrarPago;
     }catch(e){if(epoch===state.epoch&&eq(id,state.detailId)){ $('detail-content').querySelector('.detail-loading')?.remove(); showError('detail-error',e.message); }}
 }
@@ -554,7 +605,7 @@ document.addEventListener('click',event=>{
         case 'revoke-friend':revokeFriend(id);break;
         case 'accept-debt':respond(`/deudas/${pathId(id)}/aceptar${d?.revisionPropuesta!=null?'?'+new URLSearchParams({revision:d.revisionPropuesta}):''}`,'Deuda aceptada. Se han aplicado las compensaciones que correspondan.',button);break;
         case 'reject-debt':respond(`/deudas/${pathId(id)}/rechazar`,'Propuesta rechazada.',button);break;
-        case 'split-expense':splitEditor();break;
+        case 'split-expense':newDebtEditor();break;
         case 'delete-contact':if(p&&!eq(p.id,ownId()))askDelete(`¿Eliminar a ${p.nombre}? Si tiene propuestas pendientes, deudas rechazadas o privadas, primero debes resolverlas.`,async()=>{await request(`/personas/${pathId(id)}`,{method:'DELETE'});return 'Persona eliminada.';});break;
         case 'new-debt':debtEditor();break;
         case 'edit-debt':if(d)debtEditor(d);break;
@@ -593,10 +644,10 @@ const tutorialSteps = [
     {title:'Añade tus personas',description:'En Personas puedes crear contactos locales aunque no tengan Debio. Las deudas que anotes con ellos son privadas.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Contacto local</small></div><span class="demo-check">✓</span></div><span class="demo-pill">+ Crear contacto local</span>'},
     {title:'Invita a un amigo',description:'Invita a un amigo con su correo. Cuando acepte, apareceréis en los contactos del otro.',demo:'<div class="demo-contact"><span class="demo-avatar">P</span><div><strong>Pedro</strong><small>Amigo en Debio</small></div><span class="demo-check">✓</span></div><span class="demo-pill">Solicitud → Aceptar</span>'},
     {title:'Vincula un contacto existente',description:'Relaciona un contacto local con su cuenta real y comparte su historial. Tu amigo debe aceptarlo; después puedes conservar o eliminar el local si está vacío.',demo:'<div class="demo-debt"><span>Pedro local + amigo</span><strong>→ 2 contactos relacionados</strong></div><span class="demo-pill">Propuestas pendientes</span>'},
-    {title:'Registra una deuda',description:'Pulsa Nueva deuda, elige quién debe dinero y a quién, e introduce el concepto y el importe.',demo:'<div class="demo-label">Compra del viernes</div><div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Pendiente</span>'},
+    {title:'Registra una deuda',description:'Pulsa Nueva deuda. Elige si debes dinero o te lo deben, el contacto y el importe. Tú siempre participas.',demo:'<div class="demo-label">Compra del viernes</div><div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Pendiente</span>'},
     {title:'Acepta las propuestas',description:'Las deudas con amigos cuentan en el saldo cuando se aceptan. Los cambios también necesitan confirmación; si ya tienen pagos, no pueden eliminarse.',demo:'<div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><div class="demo-debt"><span class="demo-pill">Aceptar</span><span class="demo-pill">Rechazar</span></div>'},
-    {title:'Registra devoluciones',description:'Abre Ver deuda y pagos para registrar dinero recibido. Si te devuelven 15 € de 40 €, quedan 25 € pendientes.',demo:'<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>'},
-    {title:'Reparte tus gastos',description:'Si adelantas una cena de 60 € entre tres, elige quién pagó y quién participa. Yo calculo las partes: 20 € por persona.',demo:'<div class="demo-debt"><span>Tú</span><strong>20 €</strong></div><div class="demo-debt"><span>Pedro</span><strong>20 €</strong></div><div class="demo-debt"><span>María</span><strong>20 €</strong></div>'},
+    {title:'Registra pagos',description:'Abre Ver deuda y pagos para registrar dinero que se ha pagado. Si te devuelven 15 € de 40 €, quedan 25 € pendientes.',demo:'<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>'},
+    {title:'Reparte tus gastos',description:'Desde Nueva deuda, selecciona varias personas si has adelantado un gasto. Inclúyete si también te toca pagar una parte: 60 € entre tres son 20 € por persona.',demo:'<div class="demo-debt"><span>Tú</span><strong>20 €</strong></div><div class="demo-debt"><span>Pedro</span><strong>20 €</strong></div><div class="demo-debt"><span>María</span><strong>20 €</strong></div>'},
     {title:'Compenso las deudas opuestas',description:'Si debes 12 € a Pedro y él te debe 13 €, compenso ambas deudas aceptadas y queda 1 € a tu favor, sin mover dinero.',demo:'<div class="demo-debt"><span>12 € ↔ 13 €</span><strong>−12 €</strong></div><div class="demo-debt"><span>Saldo a tu favor</span><strong class="positive">+1 €</strong></div>'},
     {title:'No pierdas ninguna notificación',description:'En Notificaciones verás las solicitudes pendientes. Pulsa Actualizar para ver novedades y el sol o la luna para cambiar de tema.',demo:'<div class="demo-contact"><span class="demo-avatar">1</span><div><strong>Nueva propuesta</strong><small>Revisa Notificaciones</small></div><span class="demo-check">↻</span></div>'},
     {title:'Tu cuenta, bajo control',description:'En Ajustes puedes cambiar tu nombre, correo y contraseña. También puedes volver a abrir este tutorial cuando quieras.',demo:'<span class="demo-label">Ajustes</span><div class="demo-debt"><span>Mi cuenta</span><strong>✓</strong></div><div class="demo-debt"><span>Seguridad</span><strong>✓</strong></div>'}

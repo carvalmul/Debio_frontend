@@ -1608,3 +1608,35 @@ body:has(#app-screen:not([hidden])) {
   .stat.net { background-color: var(--pale); }
   .auth-atmosphere { display: none; }
 }
+
+/* V9.4 · Acciones adaptables y formulario unificado de deuda. */
+#debt-owed-fields, #debt-owing-fields, .split-participants { min-width: 0; max-width: 100%; }
+.split-own { margin-top: 8px !important; border-top: 1px solid var(--line); padding-top: 12px; }
+.split-person span, .split-line span { min-width: 0; overflow-wrap: anywhere; }
+.split-line strong { flex: 0 0 auto; }
+.row-actions, .detail-actions, .dialog-actions, .heading-actions { min-width: 0; max-width: 100%; }
+@media (max-width: 760px) {
+  .debt-row, .contact-row, .payment-row { flex-wrap: wrap; min-width: 0; }
+  .debt-row .row-actions, .contact-row .row-actions, .payment-row .row-actions {
+    flex: 1 1 100%; width: 100%; min-width: 0; margin-left: 0; justify-content: flex-start;
+  }
+  .debt-main, .contact-info { min-width: 0; max-width: 100%; }
+  .row-actions .mini, .detail-actions .mini, .detail-actions .btn,
+  .heading-actions .btn, .dialog-actions .btn, .panel-head .btn,
+  .tutorial-actions .btn, .auth-extra .text-btn {
+    min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center;
+  }
+  .row-actions .mini, .detail-actions .mini, .dialog-actions .btn { flex: 1 1 115px; min-height: 40px; }
+  .panel-head { flex-wrap: wrap; }
+  .tutorial-actions > div { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .dialog { max-width: calc(100% - 24px); }
+  .split-line { flex-wrap: wrap; }
+}
+
+@media (max-width: 760px) {
+  .change-request, .change-request small, .row-actions > small,
+  .detail-actions > small { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .change-request { flex: 1 1 100%; }
+  .debt-main .row-copy { min-width: 0; overflow-wrap: anywhere; }
+  .dialog-actions, .detail-actions { flex-wrap: wrap; }
+}
