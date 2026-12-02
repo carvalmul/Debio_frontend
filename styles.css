@@ -1408,7 +1408,7 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 }
 
 /* ================================================================
-   DEBIO v9.2 · Cristal suave y luz ambiental
+   DEBIO v9.3 · Cristal suave con acentos coordinados
    Verde Debio arriba a la izquierda; azul y lavanda abajo a la derecha.
    Los colores de los saldos y estados mantienen su significado.
    ================================================================ */
@@ -1428,11 +1428,11 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   --glass-opacity: 81%;
   --ambient-green: #397c4940;
   --ambient-blue: #527ba331;
-  --ambient-violet: #916fa13b;
-  --ambient-rose: #be82981c;
+  --ambient-violet: #916fa12a;
+  --ambient-rose: #be82980e;
   --ambient-start: #142d21;
   --ambient-middle: #101f1c;
-  --ambient-end: #292639;
+  --ambient-end: #252735;
   --ambient-background:
     radial-gradient(ellipse at 2% 0%, var(--ambient-green), transparent 56%),
     radial-gradient(ellipse at 84% 61%, var(--ambient-blue), transparent 58%),
@@ -1441,7 +1441,13 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
     linear-gradient(135deg, var(--ambient-start) 0%, var(--ambient-middle) 40%, var(--ambient-end) 100%);
   --orb-green: #65e68130;
   --orb-blue: #82a8dc28;
-  --orb-violet: #b19ad62c;
+  --orb-violet: #b19ad620;
+  --control-violet: #b6a4d5;
+  --control-tint: #3a3448;
+  --control-highlight: #cbbce5;
+  --control-border: color-mix(in srgb, var(--line) 75%, var(--control-violet));
+  --control-fill: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--surface) 64%, var(--control-tint)));
+  --control-selected: linear-gradient(135deg, var(--pale), color-mix(in srgb, var(--pale) 62%, var(--control-tint)));
 }
 :root[data-theme="light"] {
   --glass-edge: #ffffffda;
@@ -1454,14 +1460,17 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   --glass-opacity: 83%;
   --ambient-green: #80ce9147;
   --ambient-blue: #a3c6ec48;
-  --ambient-violet: #c6afe84a;
-  --ambient-rose: #e7b6c82d;
+  --ambient-violet: #c6afe830;
+  --ambient-rose: #e7b6c817;
   --ambient-start: #e0f0e2;
   --ambient-middle: #f4f7f3;
-  --ambient-end: #e8e4f0;
+  --ambient-end: #ebebf0;
   --orb-green: #a9ecaa75;
   --orb-blue: #b5cffa75;
-  --orb-violet: #d3b9eb70;
+  --orb-violet: #d3b9eb50;
+  --control-violet: #9c87bd;
+  --control-tint: #e5dfef;
+  --control-highlight: #65537e;
 }
 
 /* El color pertenece al fondo, no a cada tarjeta. El degradado sigue
@@ -1530,21 +1539,36 @@ body:has(#app-screen:not([hidden])) {
   }
 }
 
-/* Controles: brillo superior tenue, sin cambiar la paleta. */
+/* Controles: reflejos de lavanda que acompañan el fondo diagonal.
+   El verde sigue siendo el color de la acción principal. */
 .btn.primary, .auth-form-wrap .btn.primary {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--primary) 88%, white), var(--primary) 76%);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--primary) 88%, white) 0%,
+    var(--primary) 48%,
+    color-mix(in srgb, var(--primary) 72%, var(--control-violet)) 100%);
   border-color: color-mix(in srgb, var(--primary) 80%, white);
   box-shadow: 0 3px 10px var(--glow), inset 0 1px 0 #ffffff35;
 }
 .btn.primary:hover:not(:disabled), .auth-form-wrap .btn.primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: linear-gradient(135deg, var(--primary-hover) 25%,
+    color-mix(in srgb, var(--primary-hover) 68%, var(--control-violet)));
 }
-.btn.secondary, .mini, .icon-btn {
-  background-image: var(--glass-sheen);
+.btn.secondary, .mini:not(.remove), .icon-btn {
+  background: var(--glass-sheen), var(--control-fill);
+  border-color: var(--control-border);
   box-shadow: var(--glass-control-shadow);
 }
+.btn.secondary:hover:not(:disabled), .mini:not(.remove):hover:not(:disabled), .icon-btn:hover:not(:disabled) {
+  background: var(--glass-sheen), var(--control-selected);
+  border-color: color-mix(in srgb, var(--control-border) 70%, var(--control-violet));
+}
+/* Repartir gasto tiene un toque lavanda un poco más visible. */
+.btn.secondary[data-action="split-expense"] {
+  color: var(--control-highlight);
+  background: var(--glass-sheen), linear-gradient(135deg, var(--surface), var(--control-tint));
+}
 .nav-item.active, .nav-item:hover {
-  background-image: var(--glass-sheen);
+  background: var(--glass-sheen), var(--control-selected);
   box-shadow: inset 0 1px 0 var(--glass-edge);
 }
 .auth-tabs {
@@ -1552,8 +1576,12 @@ body:has(#app-screen:not([hidden])) {
   box-shadow: inset 0 1px 2px #00000009;
 }
 .auth-tabs .active, :root[data-theme="light"] .auth-tabs .active {
+  background: var(--glass-sheen), var(--control-selected);
   box-shadow: var(--glass-control-shadow);
 }
+:root[data-theme="light"] .auth-tabs .active { color: var(--accent); }
+.theme-switch::before { background: var(--control-selected); }
+.mini.remove { background-image: var(--glass-sheen); box-shadow: var(--glass-control-shadow); }
 .avatar, .stat-icon, .settings-account, .detail-summary>div, .split-preview,
 .link-preview, .link-notice, .tutorial-demo, .demo-contact, .tutorial-bubble {
   background-image: var(--glass-sheen);
