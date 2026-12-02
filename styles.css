@@ -1037,11 +1037,7 @@ body { min-height: 100dvh; background: var(--bg); }
 body:has(#auth-screen:not([hidden])) {
   background: radial-gradient(ellipse at 25% 0%,var(--glow),transparent 60%), radial-gradient(ellipse at 100% 100%,var(--glow),transparent 55%),var(--bg);
 }
-.auth-screen::before {
-  content: ''; position: fixed; z-index: -1; pointer-events: none; width: min(780px,90vw); height: min(780px,90vw);
-  bottom: -69%; left: -17%; border-radius: 50%; border: 1px solid var(--hero-glow);
-  background: radial-gradient(ellipse at 75% 10%,var(--hero-glow),transparent 62%); box-shadow: 0 -10px 75px var(--hero-glow);
-}
+
 .auth-intro { min-width: 0; }
 .auth-message .brand { margin-bottom: clamp(24px,2.4vw,36px); }
 .auth-message .brand-logo { width: clamp(170px,14vw,215px); }
@@ -1104,7 +1100,6 @@ body, .auth-form-wrap, .sidebar, .panel, .stat, .dialog, input, select, button, 
   .auth-message h1 { font-size: clamp(1.8rem,6vw,2.5rem); margin: 12px auto; max-width: 450px; }
   .auth-message>p { font-size: .95rem; margin: auto; }
   .auth-form-wrap { padding: 25px; border-radius: 23px; max-width: 440px; }
-  .auth-screen::before { bottom: -32%; }
   .theme-switch { top: 16px; right: 18px; }
   body:has(#app-screen:not([hidden])) .theme-switch { top: 10px; right: 13px; }
   body:has(#app-screen:not([hidden])) .sidebar { padding-top: 64px; border-right: none; border-bottom: 1px solid var(--line); }
@@ -1344,4 +1339,64 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   .auth-form-wrap { padding: clamp(18px, 5vw, 25px); }
   .auth-tabs { margin-block: 20px; }
   .tutorial-demo .demo-debt { flex-wrap: wrap; }
+}
+
+
+/* v8.9 · Atmósfera de acceso: movimiento decorativo muy lento. */
+.auth-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auth-orb {
+  position: absolute;
+  display: block;
+  width: var(--orb-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--hero-glow) 66%, transparent);
+  background: radial-gradient(circle at 65% 24%, var(--hero-glow), transparent 74%);
+  box-shadow: inset 0 0 65px var(--glow), 0 0 65px var(--glow);
+  opacity: .48;
+  animation: auth-orb-drift var(--orb-duration) ease-in-out var(--orb-delay) infinite alternate;
+}
+.orb-one {
+  --orb-size: clamp(360px, 60vw, 880px);
+  --orb-duration: 125s; --orb-delay: -24s;
+  --orb-x: 15vw; --orb-y: -12vh;
+  left: -23%; bottom: -47%;
+}
+.orb-two {
+  --orb-size: clamp(220px, 35vw, 550px);
+  --orb-duration: 145s; --orb-delay: -63s;
+  --orb-x: -12vw; --orb-y: 13vh;
+  right: -12%; top: -34%;
+}
+.orb-three {
+  --orb-size: clamp(140px, 20vw, 320px);
+  --orb-duration: 110s; --orb-delay: -37s;
+  --orb-x: 12vw; --orb-y: -17vh;
+  left: 37%; bottom: -12%;
+}
+.orb-four {
+  --orb-size: clamp(100px, 15vw, 230px);
+  --orb-duration: 160s; --orb-delay: -103s;
+  --orb-x: -9vw; --orb-y: 12vh;
+  right: 27%; top: -15%;
+}
+@keyframes auth-orb-drift {
+  0% { transform: translate3d(0,0,0) scale(.93); opacity: .18; }
+  45% { opacity: .65; }
+  100% { transform: translate3d(var(--orb-x),var(--orb-y),0) scale(1.09); opacity: .28; }
+}
+@media (max-width: 760px) {
+  .orb-one { left: -43%; bottom: -24%; --orb-x: 19vw; --orb-y: -9vh; }
+  .orb-two { right: -36%; top: -11%; --orb-x: -13vw; --orb-y: 8vh; }
+  .orb-three { left: 40%; bottom: -10%; }
+  .orb-four { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-orb { animation: none !important; opacity: .35; }
 }
