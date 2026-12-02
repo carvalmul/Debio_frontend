@@ -1352,7 +1352,7 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 }
 .auth-orb {
   /* Velocidad general de las esferas */
-  --orb-speed: 2;
+  --orb-speed: 3;
 
   position: absolute;
   display: block;
