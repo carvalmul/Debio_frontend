@@ -1030,9 +1030,9 @@ label small {
 /* Acceso · composición ligera, misma marca y misma geometría en ambos temas. */
 body { min-height: 100dvh; background: var(--bg); }
 .auth-screen {
-  min-height: 100dvh; max-width: 1720px; margin: auto; position: relative; isolation: isolate;
+  min-height: 100dvh; max-width: 1440px; margin: auto; position: relative; isolation: isolate;
   display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); align-items: center;
-  gap: clamp(36px,6vw,110px); padding: 90px clamp(32px,8vw,145px) 70px;
+  gap: clamp(36px,5vw,80px); padding: 48px clamp(32px,6vw,88px);
 }
 body:has(#auth-screen:not([hidden])) {
   background: radial-gradient(ellipse at 25% 0%,var(--glow),transparent 60%), radial-gradient(ellipse at 100% 100%,var(--glow),transparent 55%),var(--bg);
@@ -1043,21 +1043,21 @@ body:has(#auth-screen:not([hidden])) {
   background: radial-gradient(ellipse at 75% 10%,var(--hero-glow),transparent 62%); box-shadow: 0 -10px 75px var(--hero-glow);
 }
 .auth-intro { min-width: 0; }
-.auth-message .brand { margin-bottom: clamp(40px,6vw,90px); }
-.auth-message .brand-logo { width: clamp(175px,17vw,245px); }
-.auth-message .eyebrow { color: var(--accent); letter-spacing: .18em; font-size: .8rem; }
-.auth-message h1 { font-size: clamp(2.5rem,4.25vw,4.5rem); line-height: 1.07; font-weight: 720; letter-spacing: -.055em; margin: 22px 0; text-wrap: balance; }
-.auth-message>p { color: var(--muted); font-size: clamp(1.05rem,1.45vw,1.45rem); line-height: 1.55; max-width: 520px; }
+.auth-message .brand { margin-bottom: clamp(24px,2.4vw,36px); }
+.auth-message .brand-logo { width: clamp(170px,14vw,215px); }
+.auth-message .eyebrow { color: var(--accent); letter-spacing: .15em; font-size: .75rem; }
+.auth-message h1 { font-size: clamp(2.1rem,3.2vw,3.125rem); line-height: 1.13; font-weight: 720; letter-spacing: -.045em; margin: 14px 0 16px; max-width: 570px; text-wrap: balance; }
+.auth-message>p { color: var(--muted); font-size: clamp(1rem,1.2vw,1.125rem); line-height: 1.6; max-width: 470px; }
 .auth-panel { display: grid; place-items: center; min-width: 0; }
-.auth-form-wrap { width: 100%; max-width: 570px; border: 1px solid var(--line); background: color-mix(in srgb,var(--surface) 88%,transparent); border-radius: 30px; padding: clamp(28px,3.6vw,56px); box-shadow: var(--shadow); }
+.auth-form-wrap { width: 100%; max-width: 510px; border: 1px solid var(--line); background: color-mix(in srgb,var(--surface) 88%,transparent); border-radius: 26px; padding: clamp(28px,3vw,40px); box-shadow: var(--shadow); }
 .auth-form-wrap > .eyebrow { display: none; }
-.auth-form-wrap h2 { font-size: clamp(1.6rem,2vw,2.1rem); margin: 0 0 8px; }
+.auth-form-wrap h2 { font-size: clamp(1.5rem,1.85vw,1.8rem); margin: 0 0 8px; }
 .auth-form-wrap #auth-subtitle { line-height: 1.5; font-size: .95rem; }
-.auth-tabs { display: flex; padding: 4px; border: 1px solid var(--line); background: var(--raised); border-radius: 14px; gap: 4px; margin: 26px 0 27px; }
+.auth-tabs { display: flex; padding: 4px; border: 1px solid var(--line); background: var(--raised); border-radius: 14px; gap: 4px; margin: 22px 0 24px; }
 .auth-tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: 10px; padding: 12px 6px; font-weight: 650; }
 .auth-tabs .active { color: var(--accent); background: var(--pale); box-shadow: 0 1px 4px #0001; }
 :root[data-theme="light"] .auth-tabs .active { color: var(--primary-ink); background: var(--primary); }
-.auth-form-wrap form { gap: 20px; }
+.auth-form-wrap form { gap: 18px; }
 .auth-form-wrap input { min-height: 50px; border-radius: 12px; background: var(--input); }
 .auth-form-wrap .primary { min-height: 51px; border-radius: 12px; margin-top: 3px; }
 .input-icon { position: relative; display: flex; }
@@ -1093,7 +1093,7 @@ body, .auth-form-wrap, .sidebar, .panel, .stat, .dialog, input, select, button, 
 @keyframes enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media(max-width:900px) {
   .auth-screen { gap: 32px; padding-inline: 34px; }
-  .auth-message h1 { font-size: clamp(2.1rem,4.5vw,3.5rem); }
+  .auth-message h1 { font-size: clamp(1.9rem,3.8vw,2.5rem); }
 }
 @media(max-width:760px) {
   .auth-screen { grid-template-columns: 1fr; gap: 28px; padding: 95px 20px 32px; min-height: 100dvh; align-content: center; }
