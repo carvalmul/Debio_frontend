@@ -300,7 +300,7 @@ function renderContacts() {
         const relation=invitations.find(v=>eq(v.id,p.amistadLocalId));
         const subtitle=self?'Tu persona propia':link?.estado==='ACEPTADA'?'Amigo en Debio':link?'Amistad inactiva · historial conservado':relation?`Contacto local · Relación realizada con ${relation.nombre}${relation.estado!=='ACEPTADA'?' (inactiva)':''}`:'Contacto local';
         const localActions=relation?(relation.estado==='ACEPTADA'?actionButton('Compartir historial','link-contact',p.id):''):(features.contactMerging&&invitations.some(v=>v.estado==='ACEPTADA')?actionButton('Relacionar con amigo','link-contact',p.id):'');
-        const friendActions = link?.estado === 'ACEPTADA' ? actionButton('Dejar de ser amigos', 'revoke-friend', link.id, 'remove') : '';
+        const friendActions=link?.estado==='ACEPTADA'?actionButton('Dejar de ser amigos','revoke-friend',link.id,'remove'):'';
         const removal=relation&&p.tieneDeudas?'<small class="muted">Podrás eliminar el local cuando no tenga deudas asociadas.</small>':actionButton(relation?'Eliminar local':'Eliminar','delete-contact',p.id,'remove');
         const actions=self?'':actionButton('Editar','edit-contact',p.id)+(link?friendActions:localActions+removal);
         return `<div class="contact-row"><div class="contact-info"><span class="avatar">${esc(initial(p.nombre))}</span><div class="row-copy"><strong>${esc(p.nombre)} ${self?'<span class="chip self">Tú</span>':''}</strong><small>${esc(subtitle)}</small></div></div><div class="row-actions">${actions}</div></div>`;
@@ -598,7 +598,6 @@ document.addEventListener('click',event=>{
         case 'edit-contact':if(p)contactEditor(p);break;
         case 'add-friend':addFriend();break;
         case 'link-contact':linkContact(p);break;
-        case 'restore-local':askDelete('Usa esta opción únicamente si una versión anterior fusionó tu contacto local con tu amigo. Se recuperará el contacto real sin borrar el local ni las deudas.',async()=>{await request(`/amistades/${pathId(id)}/separar-contacto-anterior`,{method:'POST'});return 'Contactos separados. Relación realizada.';},'Restaurar');break;
         case 'share-existing':if(d&&canShareExisting(d))askDelete('¿Compartir esta deuda y su historial de pagos con tu amigo? Hasta que la acepte no contará en los saldos.',async()=>{await request(`/amistades/deudas/${pathId(id)}/compartir`,{method:'POST'});return 'Propuesta enviada.';},'Compartir');break;
         case 'accept-friend':respond(`/amistades/${pathId(id)}/aceptar`,'Amistad aceptada.',button);break;
         case 'revoke-friend':revokeFriend(id);break;
