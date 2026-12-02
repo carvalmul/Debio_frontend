@@ -168,7 +168,7 @@ async function showApp(user) {
     $('account-name').textContent = user.nombre; $('account-email').textContent = user.email; $('account-avatar').textContent = initial(user.nombre);
     $('greeting').textContent = user.nombre || 'bienvenido'; $('auth-password').value = ''; fillSettings(user);
     for (const id of ['contact-search','debt-search']) $(id).value = '';
-    $('debt-filter').value = $('debt-direction').value = 'all';
+    $('debt-filter').value = 'pending'; $('debt-direction').value = 'all';
     switchView('dashboard'); const epoch = state.epoch; await loadData();
     if (state.epoch === epoch && state.user && state.dataReady && !document.querySelector('dialog[open]') && !tutorialSeen(user)) openTutorial(true);
 }
@@ -317,16 +317,16 @@ function canShareExisting(d) {
 }
 function sharedChangeActions(d) {
     if (d.tipoCambio) {
-        const desc=d.tipoCambio==='ELIMINAR'?'Eliminar esta deuda':`Cambiar a «${esc(d.conceptoPropuesto)}» · ${esc(money(d.importePropuesto))}`;
-        return `<div class="change-request"><small>Solicitud: ${desc}. El saldo no cambia hasta confirmar.</small>${d.puedeResponderCambio?actionButton('Aceptar cambio','accept-change',d.id)+actionButton('Rechazar cambio','reject-change',d.id,'remove'):d.puedeCancelarCambio?actionButton('Cancelar solicitud','cancel-change',d.id,'remove'):''}</div>`;
+        const desc=d.tipoCambio==='PAGO'?`Confirmar pago de ${esc(money(d.importePropuesto))}`:d.tipoCambio==='ELIMINAR'?'Eliminar esta deuda':`Cambiar a «${esc(d.conceptoPropuesto)}» · ${esc(money(d.importePropuesto))}`;
+        return `<div class="change-request"><small>Solicitud: ${desc}. El saldo no cambia hasta confirmar.</small>${d.puedeResponderCambio?actionButton(d.tipoCambio==='PAGO'?'Confirmar pago':'Aceptar cambio','accept-change',d.id)+actionButton(d.tipoCambio==='PAGO'?'Rechazar pago':'Rechazar cambio','reject-change',d.id,'remove'):d.puedeCancelarCambio?actionButton('Cancelar solicitud','cancel-change',d.id,'remove'):''}</div>`;
     }
-    return (d.puedeSolicitarCambio?actionButton('Solicitar edición','request-edit',d.id):'')+(d.puedeSolicitarEliminar?actionButton('Solicitar eliminación','request-delete',d.id,'remove'):d.puedeSolicitarCambio?'<small class="muted">Las deudas con pagos o compensaciones conservan su historial.</small>':'');
+    return (d.puedeSolicitarCambio?actionButton('Solicitar edición','request-edit',d.id):'')+(d.puedeSolicitarEliminar?actionButton('Solicitar eliminación','request-delete',d.id,'remove'):'');
 }
 function debtActions(d) {
-    return (canShareExisting(d)?actionButton('Proponer a amigo','share-existing',d.id):'')+(d.puedeAceptar?actionButton('Aceptar','accept-debt',d.id)+actionButton('Rechazar','reject-debt',d.id,'remove'):'')+(d.puedeEditar?actionButton('Editar','edit-debt',d.id):'')+(d.puedeEliminar?actionButton(d.compartida?'Cancelar':'Eliminar','delete-debt',d.id,'remove'):'')+(d.compartida&&d.estado==='ACEPTADA'?sharedChangeActions(d):!d.compartida&&!d.puedeEliminar?'<small class="muted">Historial de compensación protegido.</small>':'');
+    return (canShareExisting(d)?actionButton('Proponer a amigo','share-existing',d.id):'')+(d.puedeAceptar?actionButton('Aceptar','accept-debt',d.id)+actionButton('Rechazar','reject-debt',d.id,'remove'):'')+(d.puedeEditar?actionButton('Editar','edit-debt',d.id):'')+(d.puedeEliminar?actionButton(d.compartida?'Cancelar':'Eliminar','delete-debt',d.id,'remove'):'')+(d.compartida&&d.estado==='ACEPTADA'?sharedChangeActions(d):'');
 }
 function debtRow(d,compact=false) {
-    return `<div class="debt-row"><div class="debt-main"><div class="debt-info"><span class="avatar">${direction(d)==='owed'?'↙':direction(d)==='owing'?'↗':'↔'}</span><div class="row-copy"><strong>${esc(d.concepto)}</strong><small>${esc(names(d))}</small><small>${directionLabel(d)} · <span class="chip ${d.pagada?'paid':''}">${debtStatus(d)}</span>${d.compartida?' · Compartida':''}</small></div></div><div class="amount"><strong class="${dirClass(d)}">${esc(money(d.importePendiente))}</strong><small>de ${esc(money(d.importe))}</small></div></div><div class="row-actions">${actionButton('Ver deuda y pagos','detail',d.id)}${!compact&&d.puedeRegistrarPago&&!d.pagada&&cents(d.importePendiente)>0n?actionButton('Registrar pago','quick-payment',d.id):''}${compact?'':debtActions(d)}</div></div>`;
+    return `<div class="debt-row"><div class="debt-main"><div class="debt-info"><span class="avatar">${direction(d)==='owed'?'↙':direction(d)==='owing'?'↗':'↔'}</span><div class="row-copy"><strong>${esc(d.concepto)}</strong><small>${esc(names(d))}</small>${d.fechaCreacion?`<small>Creada: ${esc(formatDateTime(d.fechaCreacion))}</small>`:''}<small>${directionLabel(d)} · <span class="chip ${d.pagada?'paid':''}">${debtStatus(d)}</span>${d.compartida?' · Compartida':''}</small></div></div><div class="amount"><strong class="${dirClass(d)}">${esc(money(d.importePendiente))}</strong><small>de ${esc(money(d.importe))}</small></div></div><div class="row-actions">${actionButton('Ver deuda y pagos','detail',d.id)}${!compact&&d.puedeRegistrarPago&&!d.pagada&&cents(d.importePendiente)>0n?actionButton('Registrar pago','quick-payment',d.id):''}${compact?'':debtActions(d)}</div></div>`;
 }
 function renderDebts() {
     if (!state.dataReady) return;
@@ -544,10 +544,15 @@ function newDebtEditor() {
 }
 function paymentEditor(p) {
     const d = byId(state.debts,state.detailId); if(!d||!d.puedeRegistrarPago||(p&&d.compartida)) return;
+    const solicitar = !p && d.compartida && direction(d)==='owing';
     const max = cents(d.importePendiente)+(p?cents(p.importe):0n);
     const maxText = `${max/100n}.${String(max%100n).padStart(2,'0')}`;
-    openEditor(p?'Editar pago':'Registrar pago',`<label>Importe del pago (€)<input name="importe" required inputmode="decimal" placeholder="0,00" value="${p?esc(decimal(p.importe).replace('.',',')):''}"></label><p class="form-help">Máximo disponible: ${esc(money(maxText))}</p>`,async data=>{
+    openEditor(p?'Editar pago':'Registrar pago',`<label>Importe del pago (€)<input name="importe" required inputmode="decimal" placeholder="0,00" value="${p?esc(decimal(p.importe).replace('.',',')):''}"></label><p class="form-help">Máximo disponible: ${esc(money(maxText))}</p>${solicitar?'<p class="form-help">Tu amigo deberá confirmar que ha recibido el pago.</p>':''}`,async data=>{
         const importe=amountInput(data.get('importe')); if(cents(importe)>max) throw new Error('El pago supera el importe disponible.');
+        if(solicitar){
+            await request(`/deudas/${pathId(d.id)}/solicitar-pago?${new URLSearchParams({importe})}`,{method:'POST'});
+            return 'Pago pendiente de confirmación.';
+        }
         await request(`/deudas/${pathId(d.id)}/pagos${p?'/'+pathId(p.id):''}?${new URLSearchParams({importe})}`,{method:p?'PUT':'POST'});
         return p?'Pago actualizado.':'Pago registrado.';
     });
@@ -559,7 +564,7 @@ $('editor-form').onsubmit = async event => {
     catch(e){if(epoch===state.epoch)showError('editor-error',e.message);}
     finally{setBusy(button,false);}
 };
-function askDelete(message,action,label='Eliminar') { $('confirm-submit').textContent=label; $('confirm-message').textContent=message; confirmAction=action; showError('confirm-error'); $('confirm-dialog').showModal(); }
+function askDelete(message,action,label='Eliminar') { $('confirm-title').textContent=label==='Eliminar'?'Confirmar eliminación':'Confirmar acción'; $('confirm-submit').textContent=label; $('confirm-message').textContent=message; confirmAction=action; showError('confirm-error'); $('confirm-dialog').showModal(); }
 $('confirm-submit').onclick = async () => {
     const action=confirmAction, epoch=state.epoch; if(!action)return;
     setBusy($('confirm-submit'),true);showError('confirm-error');
@@ -578,9 +583,23 @@ async function refreshDetail() {
         if(epoch!==state.epoch||!eq(id,state.detailId)||!$('debt-dialog').open)return;
         const idx=state.debts.findIndex(d=>eq(d.id,id));if(idx!==-1)state.debts[idx]=debt;else state.debts.push(debt);state.payments=payments;renderAll();
         $('detail-title').textContent=debt.concepto;
-        $('detail-content').innerHTML=`<div class="detail-top"><div><p>${esc(names(debt))}</p><p class="muted">${directionLabel(debt)}</p></div><span class="chip ${debt.pagada?'paid':''}">${debtStatus(debt)}</span></div><div class="detail-summary"><div><small>Importe total</small><strong>${esc(money(debt.importe))}</strong></div><div><small>Saldado</small><strong class="positive">${esc(money(debt.totalPagado))}</strong></div><div><small>Pendiente</small><strong>${esc(money(debt.importePendiente))}</strong></div></div><div class="detail-actions">${debtActions(debt)}</div><h3 class="detail-heading">Historial de pagos</h3>${payments.length?payments.map(p=>`<div class="payment-row"><div class="row-copy"><strong>${esc(money(p.importe))}</strong><small>${esc(formatDate(p.fecha))} · ${p.tipo==='COMPENSACION'?'Compensación (sin movimiento de dinero)':'Pago'}</small></div><div class="row-actions">${debt.compartida||p.tipo==='COMPENSACION'?'':actionButton('Editar','edit-payment',p.id)+actionButton('Eliminar','delete-payment',p.id,'remove')}</div></div>`).join(''):empty('Todavía no hay pagos','Registra un pago parcial o liquida la deuda.')}`;
+        $('detail-content').innerHTML=`<div class="detail-top"><div><p>${esc(names(debt))}</p><p class="muted">${directionLabel(debt)}</p>${debt.fechaCreacion?`<p class="muted">Creada: ${esc(formatDateTime(debt.fechaCreacion))}</p>`:''}</div><span class="chip ${debt.pagada?'paid':''}">${debtStatus(debt)}</span></div><div class="detail-summary"><div><small>Importe total</small><strong>${esc(money(debt.importe))}</strong></div><div><small>Saldado</small><strong class="positive">${esc(money(debt.totalPagado))}</strong></div><div><small>Pendiente</small><strong>${esc(money(debt.importePendiente))}</strong></div></div><div class="detail-actions">${debtActions(debt)}</div><h3 class="detail-heading">Historial de pagos</h3>${payments.length?payments.map(p=>`<div class="payment-row"><div class="row-copy"><strong>${esc(money(p.importe))}</strong><small>${esc(formatDateTime(p.fechaHora, p.fecha))} · ${p.tipo==='COMPENSACION'?'Compensación (sin movimiento de dinero)':'Pago'}</small></div><div class="row-actions">${debt.compartida||p.tipo==='COMPENSACION'?'':actionButton('Editar','edit-payment',p.id)+actionButton('Eliminar','delete-payment',p.id,'remove')}</div></div>`).join(''):empty('Todavía no hay pagos','Registra un pago parcial o liquida la deuda.')}`;
         $('add-payment').disabled=!debt.puedeRegistrarPago||debt.pagada||cents(debt.importePendiente)<=0n; $('add-payment').hidden=!debt.puedeRegistrarPago;
     }catch(e){if(epoch===state.epoch&&eq(id,state.detailId)){ $('detail-content').querySelector('.detail-loading')?.remove(); showError('detail-error',e.message); }}
+}
+// La API guarda el instante UTC; se muestra en la zona horaria del navegador.
+// Los pagos anteriores conservan solo su fecha, sin una hora ficticia.
+function formatDateTime(instant, date) {
+    if (instant) {
+        const value = new Date(instant);
+        if (!Number.isNaN(value.getTime())) {
+            return new Intl.DateTimeFormat('es-ES', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }).format(value);
+        }
+    }
+    return formatDate(date);
 }
 function formatDate(date){const m=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:'Fecha no disponible';}
 $('add-payment').onclick=()=>paymentEditor();
@@ -609,7 +628,7 @@ document.addEventListener('click',event=>{
         case 'edit-debt':if(d)debtEditor(d);break;
         case 'request-edit':if(d?.puedeSolicitarCambio)debtEditor(d,true);break;
         case 'request-delete':if(d?.puedeSolicitarEliminar)askDelete(`¿Solicitar eliminar «${d.concepto}»? Tu amigo tendrá que confirmarlo.`,async()=>{await request(`/deudas/${pathId(id)}/solicitar-eliminacion`,{method:'POST'});return 'Solicitud enviada.';},'Solicitar');break;
-        case 'accept-change':case 'reject-change':case 'cancel-change':if(d?.tipoCambio){const accion=action==='accept-change'?'ACEPTAR':action==='reject-change'?'RECHAZAR':'CANCELAR';askDelete(accion==='ACEPTAR'?(d.tipoCambio==='ELIMINAR'?`¿Confirmas eliminar «${d.concepto}»?`:`¿Confirmas cambiar a «${d.conceptoPropuesto}» por ${money(d.importePropuesto)}?`):'¿Confirmas esta acción sobre la solicitud?',async()=>{await request(`/deudas/${pathId(id)}/responder-cambio?${new URLSearchParams({revision:d.revisionPropuesta,accion})}`,{method:'POST'});if(accion==='ACEPTAR'&&d.tipoCambio==='ELIMINAR'&&eq(state.detailId,id))$('debt-dialog').close();return accion==='ACEPTAR'?'Cambio confirmado.':accion==='RECHAZAR'?'Solicitud rechazada.':'Solicitud cancelada.';},'Confirmar');}break;
+        case 'accept-change':case 'reject-change':case 'cancel-change':if(d?.tipoCambio){const accion=action==='accept-change'?'ACEPTAR':action==='reject-change'?'RECHAZAR':'CANCELAR';askDelete(accion==='ACEPTAR'?(d.tipoCambio==='PAGO'?`¿Confirmas que has recibido ${money(d.importePropuesto)}?`:d.tipoCambio==='ELIMINAR'?`¿Confirmas eliminar «${d.concepto}»?`:`¿Confirmas cambiar a «${d.conceptoPropuesto}» por ${money(d.importePropuesto)}?`):'¿Confirmas esta acción sobre la solicitud?',async()=>{await request(`/deudas/${pathId(id)}/responder-cambio?${new URLSearchParams({revision:d.revisionPropuesta,accion})}`,{method:'POST'});if(accion==='ACEPTAR'&&d.tipoCambio==='ELIMINAR'&&eq(state.detailId,id))$('debt-dialog').close();return accion==='ACEPTAR'?(d.tipoCambio==='PAGO'?'Pago confirmado.':'Cambio confirmado.'):accion==='RECHAZAR'?'Solicitud rechazada.':'Solicitud cancelada.';},'Confirmar');}break;
         case 'detail':openDetail(id);break;
         case 'quick-payment':if(d?.puedeRegistrarPago&&!d.pagada)openDetail(id).then(()=>{if($('debt-dialog').open&&eq(state.detailId,id)&&!$('add-payment').disabled)paymentEditor();});break;
         case 'delete-debt':if(d)askDelete(d.compartida?`¿Cancelar la propuesta «${d.concepto}»? Si procedía de una deuda local, volverá a ser privada y conservará sus pagos.`:`¿Eliminar «${d.concepto}»? También se eliminarán todos sus pagos. Esta acción no se puede deshacer.`,async()=>{await request(`/deudas/${pathId(id)}`,{method:'DELETE'});if(eq(state.detailId,id))$('debt-dialog').close();return d.compartida?'Propuesta cancelada.':'Deuda eliminada.';},d.compartida?'Cancelar propuesta':'Eliminar');break;
@@ -644,7 +663,7 @@ const tutorialSteps = [
     {title:'Vincula un contacto existente',description:'Relaciona un contacto local con su cuenta real y comparte su historial. Tu amigo debe aceptarlo; después puedes conservar o eliminar el local si está vacío.',demo:'<div class="demo-debt"><span>Pedro local + amigo</span><strong>→ 2 contactos relacionados</strong></div><span class="demo-pill">Propuestas pendientes</span>'},
     {title:'Registra una deuda',description:'Pulsa Nueva deuda. Elige si debes dinero o te lo deben, el contacto y el importe. Tú siempre participas.',demo:'<div class="demo-label">Compra del viernes</div><div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><span class="demo-pill">Pendiente</span>'},
     {title:'Acepta las propuestas',description:'Las deudas con amigos cuentan en el saldo cuando se aceptan. Los cambios también necesitan confirmación; si ya tienen pagos, no pueden eliminarse.',demo:'<div class="demo-debt"><span>Pedro → Tú</span><strong>40,00 €</strong></div><div class="demo-debt"><span class="demo-pill">Aceptar</span><span class="demo-pill">Rechazar</span></div>'},
-    {title:'Registra pagos',description:'Abre Ver deuda y pagos para registrar dinero que se ha pagado. Si te devuelven 15 € de 40 €, quedan 25 € pendientes.',demo:'<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>'},
+    {title:'Registra pagos',description:'Registra dinero que has pagado o recibido. Si eres quien paga a un amigo, deberá confirmarlo. Un pago de 15 € sobre 40 € deja 25 € pendientes.',demo:'<div class="demo-debt"><span>Pagado</span><strong class="positive">15,00 €</strong></div><div class="demo-bar"><span></span></div><div class="demo-debt"><span>Pendiente</span><strong>25,00 €</strong></div>'},
     {title:'Reparte tus gastos',description:'Desde Nueva deuda, selecciona varias personas si has adelantado un gasto. Inclúyete si también te toca pagar una parte: 60 € entre tres son 20 € por persona.',demo:'<div class="demo-debt"><span>Tú</span><strong>20 €</strong></div><div class="demo-debt"><span>Pedro</span><strong>20 €</strong></div><div class="demo-debt"><span>María</span><strong>20 €</strong></div>'},
     {title:'Compenso las deudas opuestas',description:'Si debes 12 € a Pedro y él te debe 13 €, compenso ambas deudas aceptadas y queda 1 € a tu favor, sin mover dinero.',demo:'<div class="demo-debt"><span>12 € ↔ 13 €</span><strong>−12 €</strong></div><div class="demo-debt"><span>Saldo a tu favor</span><strong class="positive">+1 €</strong></div>'},
     {title:'No pierdas ninguna notificación',description:'En Notificaciones verás las solicitudes pendientes. Pulsa Actualizar para ver novedades y el sol o la luna para cambiar de tema.',demo:'<div class="demo-contact"><span class="demo-avatar">1</span><div><strong>Nueva propuesta</strong><small>Revisa Notificaciones</small></div><span class="demo-check">↻</span></div>'},

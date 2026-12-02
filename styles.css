@@ -1158,7 +1158,7 @@ input:focus,select:focus { box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent)
 .tutorial-slide h2 { font-size:clamp(1.4rem,3vw,1.8rem); letter-spacing:-.035em; margin:0 0 9px; }
 .tutorial-slide h2:focus { outline:none; }
 .tutorial-slide p { line-height:1.65; margin:0; }
-.tutorial-note { color:var(--muted); font-size:.75rem; margin:17px 0 20px; }
+
 .tutorial-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .tutorial-actions>div { display:flex; gap:8px; margin-left:auto; }
 .demo-welcome { display:grid; text-align:center; justify-items:center; gap:7px; }
@@ -1234,7 +1234,7 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
 .search svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; }
 .search input, .search input:hover, .search input:focus, .search input:focus-visible { border:0!important; outline:0!important; box-shadow:none!important; border-radius:0; background:transparent; padding:0; min-height:42px; width:100%; }
 .search:focus-within { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent); }
-.settings-view { max-width:940px; }
+.settings-view { width:100%; max-width:none; min-width:0; }
 .settings-panel { margin-bottom:16px; padding:clamp(18px,3vw,26px); }
 .settings-heading { margin-bottom:20px; }
 .settings-heading h3, .setting-row h3 { font-size:1.15rem; margin:0 0 5px; }
