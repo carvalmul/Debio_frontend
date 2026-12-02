@@ -1351,6 +1351,9 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   pointer-events: none;
 }
 .auth-orb {
+  /* Velocidad general de las esferas */
+  --orb-speed: 2;
+
   position: absolute;
   display: block;
   width: var(--orb-size);
@@ -1360,31 +1363,52 @@ body:has(#app-screen:not([hidden])) .topbar { padding-right:0; }
   background: radial-gradient(circle at 65% 24%, var(--hero-glow), transparent 74%);
   box-shadow: inset 0 0 65px var(--glow), 0 0 65px var(--glow);
   opacity: .48;
-  animation: auth-orb-drift var(--orb-duration) ease-in-out var(--orb-delay) infinite alternate;
+
+  animation: auth-orb-drift
+    calc(var(--orb-duration) / var(--orb-speed))
+    ease-in-out
+    calc(var(--orb-delay) / var(--orb-speed))
+    infinite alternate;
 }
+
 .orb-one {
   --orb-size: clamp(360px, 60vw, 880px);
-  --orb-duration: 125s; --orb-delay: -24s;
-  --orb-x: 15vw; --orb-y: -12vh;
-  left: -23%; bottom: -47%;
+  --orb-duration: 125s;
+  --orb-delay: -24s;
+  --orb-x: 15vw;
+  --orb-y: -12vh;
+  left: -23%;
+  bottom: -47%;
 }
+
 .orb-two {
   --orb-size: clamp(220px, 35vw, 550px);
-  --orb-duration: 145s; --orb-delay: -63s;
-  --orb-x: -12vw; --orb-y: 13vh;
-  right: -12%; top: -34%;
+  --orb-duration: 145s;
+  --orb-delay: -63s;
+  --orb-x: -12vw;
+  --orb-y: 13vh;
+  right: -12%;
+  top: -34%;
 }
+
 .orb-three {
   --orb-size: clamp(140px, 20vw, 320px);
-  --orb-duration: 110s; --orb-delay: -37s;
-  --orb-x: 12vw; --orb-y: -17vh;
-  left: 37%; bottom: -12%;
+  --orb-duration: 110s;
+  --orb-delay: -37s;
+  --orb-x: 12vw;
+  --orb-y: -17vh;
+  left: 37%;
+  bottom: -12%;
 }
+
 .orb-four {
   --orb-size: clamp(100px, 15vw, 230px);
-  --orb-duration: 160s; --orb-delay: -103s;
-  --orb-x: -9vw; --orb-y: 12vh;
-  right: 27%; top: -15%;
+  --orb-duration: 160s;
+  --orb-delay: -103s;
+  --orb-x: -9vw;
+  --orb-y: 12vh;
+  right: 27%;
+  top: -15%;
 }
 @keyframes auth-orb-drift {
   0% { transform: translate3d(0,0,0) scale(.93); opacity: .18; }
